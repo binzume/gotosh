@@ -171,15 +171,10 @@ func (s *state) PeekToken() rune {
 	return tok
 }
 
-func (s *state) ScanToken(t rune) rune {
+func (s *state) ScanToken(t rune) string {
 	if s.Scan(); s.lastToken != t {
 		fmt.Fprintf(os.Stderr, "Unexpected token %s: %s (expected %s)\n", s.Position, s.TokenText(), scanner.TokenString(t))
 	}
-	return s.lastToken
-}
-
-func (s *state) ScanIdent() string {
-	s.ScanToken(scanner.Ident)
 	return s.TokenText()
 }
 
@@ -234,7 +229,7 @@ func (s *state) EndBlock() {
 func (s *state) parseImportPkg() {
 	if s.lastToken == scanner.Ident {
 		name := s.TokenText()
-		s.imports[name] = trimQuote(s.ScanIdent())
+		s.imports[name] = trimQuote(s.ScanToken(scanner.String))
 	} else {
 		pkg := trimQuote(s.TokenText())
 		s.imports[path.Base(pkg)] = pkg
@@ -242,8 +237,7 @@ func (s *state) parseImportPkg() {
 }
 
 func (s *state) parseImport() {
-	tok := s.Scan()
-	if tok == '(' {
+	if s.Scan() == '(' {
 		for tok := s.Scan(); tok != scanner.EOF && tok != ')'; tok = s.Scan() {
 			s.parseImportPkg()
 		}
@@ -317,9 +311,9 @@ func (s *state) readType(scaned bool) Type {
 			}
 			return funcType(argTypes, retTypes)
 		} else if t == "struct" {
-			tok := s.ScanToken('{')
+			s.ScanToken('{')
 			n := 0
-			for ; tok != '}' && tok != scanner.EOF; tok = s.Scan() {
+			for tok := '{'; tok != '}' && tok != scanner.EOF; tok = s.Scan() {
 				if tok == ';' || tok == scanner.RawString || tok == scanner.String {
 					continue
 				} else if n > 0 && n%2 == 0 && tok != ',' {
@@ -332,8 +326,7 @@ func (s *state) readType(scaned bool) Type {
 			}
 			t += s.TokenText() // }
 		} else if _, ok := s.imports[t]; ok {
-			s.ScanToken('.')
-			t += "." + s.ScanIdent()
+			t += s.ScanToken('.') + s.ScanToken(scanner.Ident)
 		} else if _, ok := s.types[Type(s.packageName+"."+t)]; ok {
 			t = s.packageName + "." + t
 		}
@@ -499,7 +492,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 			t = strings.Replace(strings.Replace(t, "0o", "8#", 1), "0b", "2#", 1)
 		} else if tok == scanner.Float {
 			expressionType = "float32"
-		} else if tok == scanner.String {
+		} else if tok == scanner.String || tok == scanner.Char {
 			expressionType = "string"
 			t = escapeShellString(t)
 		} else if tok == scanner.RawString {
@@ -515,7 +508,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 			typeHint = s.readType(true)
 			values = s.readValues()
 			t = ""
-		} else if tok == scanner.Ident || ((tok == '*' || tok == '&') && strings.ContainsRune("=+-*/([\x00", lastTok)) {
+		} else if tok == scanner.Ident || ((tok == '*' || tok == '&') && s.PeekToken() != '&' && strings.ContainsRune("=+-*/([\x00", lastTok)) {
 			derefPtr := tok == '*'
 			refPtr := tok == '&'
 			tok = scanner.Ident
@@ -711,11 +704,11 @@ func (s *state) writeExpr(e *shExpression, typ Type) {
 
 func (s *state) procVar(names []string) {
 	prefix := ""
-	if s.funcName == "" && s.packageName != "main" {
+	if s.packageName != "main" {
 		prefix = s.packageName + "."
 	}
 	for ; len(names) == 0 || s.lastToken == ','; s.Scan() {
-		names = append(names, prefix+s.ScanIdent())
+		names = append(names, prefix+s.ScanToken(scanner.Ident))
 	}
 	var typ = s.readType(true)
 	e := &shExpression{}
@@ -812,7 +805,7 @@ func (s *state) procFunc() {
 	name := s.TokenText()
 	if tok == '(' {
 		args, argTypes = s.readFuncArgs(nil, nil)
-		name = s.ScanIdent()
+		name = s.ScanToken(scanner.Ident)
 		if len(args) > 0 {
 			name = strings.TrimPrefix(string(argTypes[0]), "*") + "." + name
 		}
@@ -916,13 +909,13 @@ func (s *state) compile(endDepth int) {
 			t := s.TokenText()
 			switch {
 			case t == "package" && len(s.cl) == 0:
-				s.packageName = s.ScanIdent()
+				s.packageName = s.ScanToken(scanner.Ident)
 			case t == "import" && len(s.cl) == 0:
 				s.parseImport()
 			case t == "func" && len(s.cl) == 0:
 				s.procFunc()
 			case t == "type":
-				name := s.ScanIdent()
+				name := s.ScanToken(scanner.Ident)
 				s.types[Type(s.packageName+"."+name)] = s.readType(s.Scan() != '=')
 			case t == "var", t == "const":
 				s.procVar(nil)
