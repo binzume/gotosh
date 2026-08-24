@@ -41,6 +41,7 @@ var InitBuiltInFuncs = func(s *state) {
 		"shell.NArgs":         {expr: `$(( $# + 1 ))`, retTypes: []Type{"int"}},
 		"shell.UnixTimeMs":    {expr: `printf '%.0f' $( echo "${EPOCHREALTIME:-$(date +%s)} * 1000" | bc )`, retTypes: []Type{"int"}, stdout: true},
 		"shell.Do":            {retTypes: []Type{"StatusCode"}, applyFunc: func(e *shExpression, arg []string) { e.expr = strings.TrimSpace(trimQuote(arg[0])) }, primaryIdx: -1},
+		"shell.Trap":          {applyFunc: func(e *shExpression, arg []string) { e.expr = "trap '" + arg[0] + "' 0 1 2 15" }, primaryIdx: -1},
 		"shell.IsShellScript": {expr: "1", typ: "VALUE", retTypes: []Type{"bool"}},
 
 		"shell.SetFloatPrecision": {applyFunc: func(e *shExpression, arg []string) {
