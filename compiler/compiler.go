@@ -12,6 +12,8 @@ import (
 
 const RET_PREFIX = "GOTOSH_RET_"
 
+var FloatExpressionKind = "BC_EXPR"
+
 func trimQuote(s string) string {
 	if len(s) >= 2 && s[0] == '\'' {
 		return strings.ReplaceAll(s[1:len(s)-1], "\\'", "'")
@@ -57,9 +59,10 @@ type TypedName struct {
 var specialReturnTypes = map[Type]Type{"StatusCode": "int", "TempVarString": "string", "TempVarInt": "int"}
 
 var asValueFunc = map[string]func(*shExpression) string{
-	"FLOAT_EXPR": func(e *shExpression) string { return `$(echo "` + e.expr + `" | bc -l)` },
-	"INT_EXPR":   func(e *shExpression) string { return "$(( " + e.expr + " ))" },
-	"STR_CMP":    func(e *shExpression) string { return "$([[ " + e.expr + " ]] && echo 1 || echo 0)" },
+	"BC_EXPR":  func(e *shExpression) string { return `$(echo "` + e.expr + `" | bc -l)` },
+	"AWK_EXPR": func(e *shExpression) string { return `$(awk "BEGIN { printf \"%.17g\", (` + e.expr + `) }")` },
+	"INT_EXPR": func(e *shExpression) string { return "$(( " + e.expr + " ))" },
+	"STR_CMP":  func(e *shExpression) string { return "$([[ " + e.expr + " ]] && echo 1 || echo 0)" },
 }
 
 type shExpression struct {
@@ -122,21 +125,22 @@ type loopInfo struct {
 
 type state struct {
 	scanner.Scanner
-	imports      map[string]string
-	funcs        map[string]shExpression
-	runtimeDefs  map[string]runtimeDefinition
-	vars         map[string]TypedName
-	types        map[Type]Type
-	cl           []string
-	loopInfo     []loopInfo
-	lastToken    rune
-	funcName     string
-	packageName  string
-	w            io.Writer
-	bufLine      string
-	middleofline bool
-	skipNextScan bool
-	anonFuncID   int
+	imports             map[string]string
+	funcs               map[string]shExpression
+	runtimeDefs         map[string]runtimeDefinition
+	vars                map[string]TypedName
+	types               map[Type]Type
+	cl                  []string
+	loopInfo            []loopInfo
+	lastToken           rune
+	funcName            string
+	packageName         string
+	floatExpressionKind string
+	w                   io.Writer
+	bufLine             string
+	middleofline        bool
+	skipNextScan        bool
+	anonFuncID          int
 }
 
 func newState() *state {
@@ -144,6 +148,7 @@ func newState() *state {
 	s.w = os.Stdout
 	s.vars = map[string]TypedName{}
 	s.types = map[Type]Type{"*os.File": "int", "*exec.Cmd": "string", "bool": "int"} // Use fd as *os.File
+	s.floatExpressionKind = FloatExpressionKind
 	InitBuiltInFuncs(&s)
 	return &s
 }
@@ -441,7 +446,7 @@ func (s *state) readFuncCall(name string, invoke bool) *shExpression {
 			value := a.AsValue()
 			e.expr = strings.ReplaceAll(e.expr, fmt.Sprintf("{%d}", i), value)
 			e.expr = strings.ReplaceAll(e.expr, fmt.Sprintf("{*%d}", i), varName(value))
-			if a.typ == "FLOAT_EXPR" {
+			if a.typ == s.floatExpressionKind {
 				value = a.expr
 			}
 			e.expr = strings.ReplaceAll(e.expr, fmt.Sprintf("{%dF}", i), value)
@@ -483,7 +488,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 			break
 		} else if tok == '(' {
 			lastExpr = s.readExpression("", ")", false)
-			if expressionType != "string" && (lastExpr.typ == "INT_EXPR" || lastExpr.typ == "FLOAT_EXPR") {
+			if expressionType != "string" && (lastExpr.typ == "INT_EXPR" || lastExpr.typ == s.floatExpressionKind) {
 				t = "(" + lastExpr.expr + ")"
 			} else {
 				t = lastExpr.AsValue()
@@ -567,6 +572,9 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 			} else if _, ok := s.vars[ot]; !ok || s.lastToken == '(' {
 				lastExpr = s.readFuncCall(ot, s.lastToken == '(')
 				t = lastExpr.AsValue()
+				if lastExpr.typ == s.floatExpressionKind {
+					t = lastExpr.expr
+				}
 				if len(lastExpr.retTypes) > 0 && lastExpr.retTypes[0] != "" {
 					expressionType = lastExpr.retTypes[0]
 				}
@@ -637,13 +645,12 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 	} else if expressionType == "string" && typeHint == "bool" {
 		e.typ = "STR_CMP"
 	} else if tokens > 1 && (expressionType == "float32" || expressionType == "float64") {
-		e.typ = "FLOAT_EXPR"
+		e.typ = s.floatExpressionKind
 	} else if tokens > 1 && s.resolveType(expressionType) == "int" && !s.IsType(expressionType, TYPE_ARRAY) {
 		e.typ = "INT_EXPR"
 	}
 	return e
 }
-
 func (s *state) writeExpr(e *shExpression, typ Type) {
 	statusIndex := -1
 	for i, name := range e.lhs {

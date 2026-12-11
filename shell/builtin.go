@@ -164,6 +164,13 @@ func Do(rawScript string) StatusCode {
 	return 1
 }
 
+// Trap registers a no-argument function to be invoked by the generated shell
+// on normal exit and common termination signals. The native Go implementation
+// is intentionally a no-op; callers should use defer there when needed.
+func Trap(fn func()) {
+	// do nothing in Go
+}
+
 func SetFloatPrecision(a int) struct{} {
 	// Do nothing in Go
 	return struct{}{}

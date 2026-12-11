@@ -1,0 +1,34 @@
+{
+  "float_expression_kind": "BC_EXPR",
+  "funcs": {
+    "Int": {
+      "typ": "INT_EXPR",
+      "expr": "($RANDOM*274877906944 + $RANDOM*8388608 + $RANDOM*256 + ($RANDOM%256))",
+      "ret_types": ["int"]
+    },
+    "Float32": {
+      "typ": "BC_EXPR",
+      "expr": "(($RANDOM*512 + ($RANDOM%512)) / 16777216)",
+      "ret_types": ["float32"]
+    },
+    "Float64": {
+      "typ": "BC_EXPR",
+      "expr": "(($RANDOM*274877906944 + $RANDOM*8388608 + $RANDOM*256 + ($RANDOM%256)) / 9007199254740992)",
+      "ret_types": ["float64"]
+    },
+    "NormFloat64": {
+      "typ": "BC_EXPR",
+      "expr": "sqrt(-2*l(($RANDOM*274877906944 + $RANDOM*8388608 + $RANDOM*256 + ($RANDOM%256) + 1)/9007199254740994))*c(6.283185307179586*(($RANDOM*274877906944 + $RANDOM*8388608 + $RANDOM*256 + ($RANDOM%256))/9007199254740992))",
+      "ret_types": ["float64"]
+    },
+    "ExpFloat64": {
+      "typ": "BC_EXPR",
+      "expr": "-l(1-(($RANDOM*274877906944 + $RANDOM*8388608 + $RANDOM*256 + ($RANDOM%256))/9007199254740992))",
+      "ret_types": ["float64"]
+    },
+    "Seed": {
+      "arg_types": ["int64"],
+      "expr": "RANDOM={0}"
+    }
+  }
+}

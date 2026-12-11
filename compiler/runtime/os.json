@@ -1,0 +1,149 @@
+{
+  "funcs": {
+    "Exit": {
+      "expr": "exit"
+    },
+    "Getwd": {
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ],
+      "expr": "pwd",
+      "result": "stdout"
+    },
+    "Chdir": {
+      "ret_types": [
+        "StatusCode"
+      ],
+      "expr": "cd",
+      "result": "stdout"
+    },
+    "Getpid": {
+      "expr": "$$",
+      "ret_types": [
+        "int"
+      ]
+    },
+    "Getppid": {
+      "expr": "$PPID",
+      "ret_types": [
+        "int"
+      ]
+    },
+    "Getuid": {
+      "expr": "${UID:--1}",
+      "ret_types": [
+        "int"
+      ]
+    },
+    "Geteuid": {
+      "expr": "${EUID:-${UID:--1}}",
+      "ret_types": [
+        "int"
+      ]
+    },
+    "Getgid": {
+      "expr": "${GID:--1}",
+      "ret_types": [
+        "int"
+      ]
+    },
+    "Getegid": {
+      "expr": "${EGID:-${GID:--1}}",
+      "ret_types": [
+        "int"
+      ]
+    },
+    "Hostname": {
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ],
+      "expr": "uname -n",
+      "result": "stdout"
+    },
+    "Pipe": {
+      "expr": "_tmp=$(mktemp -d) && mkfifo $_tmp/f && {0R}=$(( GOTOSH_fd=${GOTOSH_fd:-2}+1 )) && {1R}=$(( ++GOTOSH_fd )) && eval \"exec ${1R}<>\\\"$_tmp/f\\\" ${0R}<\\\"$_tmp/f\\\"\" && rm -rf $_tmp",
+      "ret_types": [
+        "*os.File",
+        "*os.File",
+        "StatusCode"
+      ],
+      "result": "vars"
+    },
+    "Open": {
+      "arg_types": ["string"],
+      "expr": "{0R}=$(( GOTOSH_fd=${GOTOSH_fd:-2}+1 )); eval \"exec ${0R}<'{0}'\"",
+      "ret_types": [
+        "*os.File",
+        "StatusCode"
+      ],
+      "result": "vars"
+    },
+    "Create": {
+      "arg_types": ["string"],
+      "expr": "{0R}=$(( GOTOSH_fd=${GOTOSH_fd:-2}+1 )); eval \"exec ${0R}>'{0}'\"",
+      "ret_types": [
+        "*os.File",
+        "StatusCode"
+      ],
+      "result": "vars"
+    },
+    "Stat": {
+      "arg_types": ["string"],
+      "expr": "[ -e {0} ] && echo {0}",
+      "ret_types": [
+        "fs.FileInfo",
+        "StatusCode"
+      ],
+      "result": "stdout"
+    },
+    "Mkdir": {
+      "arg_types": ["string", "os.FileMode"],
+      "expr": "mkdir {0}",
+      "ret_types": [
+        "StatusCode"
+      ]
+    },
+    "MkdirAll": {
+      "arg_types": ["string", "os.FileMode"],
+      "expr": "mkdir -p {0}",
+      "ret_types": [
+        "StatusCode"
+      ]
+    },
+    "Remove": {
+      "ret_types": [
+        "StatusCode"
+      ],
+      "expr": "rm -f"
+    },
+    "RemoveAll": {
+      "ret_types": [
+        "StatusCode"
+      ],
+      "expr": "rm -rf"
+    },
+    "Rename": {
+      "ret_types": [
+        "StatusCode"
+      ],
+      "expr": "mv"
+    },
+    "File.WriteString": {
+      "arg_types": ["*os.File", "string"],
+      "expr": "echo -n {1} >&{0}"
+    },
+    "File.Close": {
+      "arg_types": ["*os.File"],
+      "expr": "eval \"exec {0}<&- {0}>&-\""
+    },
+    "File.Fd": {
+      "arg_types": ["*os.File"],
+      "expr": "{0}",
+      "ret_types": [
+        "int"
+      ]
+    }
+  }
+}

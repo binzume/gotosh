@@ -1,0 +1,147 @@
+{
+  "float_expression_kind": "AWK_EXPR",
+  "funcs": {
+    "Sqrt": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "sqrt({0F})",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Ceil": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "((x={0F}) > int(x) ? int(x)+1 : int(x))",
+      "ret_types": ["float64"]
+    },
+    "Abs": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "(({0F}) < 0 ? -({0F}) : ({0F}))",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Mod": {
+      "arg_types": ["float64", "float64"],
+      "typ": "AWK_EXPR",
+      "expr": "(({0F}) - int(({0F})/({1F}))*({1F}))",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Round": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "(({0F}) < 0 ? int(({0F}) - 0.5) : int(({0F}) + 0.5))",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Pow": {
+      "arg_types": ["float64", "float64"],
+      "typ": "AWK_EXPR",
+      "expr": "(({0F}) ^ ({1F}))",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Exp": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "exp({0F})",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Log": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "log({0F})",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Asin": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "atan2({0F}, sqrt(1-({0F})*({0F})))",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Acos": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "atan2(sqrt(1-({0F})*({0F})), {0F})",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Sin": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "sin({0F})",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Cos": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "cos({0F})",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Tan": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "sin({0F})/cos({0F})",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Atan": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "atan2({0F}, 1)",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Atan2": {
+      "arg_types": ["float64", "float64"],
+      "typ": "AWK_EXPR",
+      "expr": "atan2({0F}, {1F})",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Sinh": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "((exp({0F})-exp(-({0F})))/2)",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Cosh": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "((exp({0F})+exp(-({0F})))/2)",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "Tanh": {
+      "arg_types": ["float64"],
+      "typ": "AWK_EXPR",
+      "expr": "((exp({0F})-exp(-({0F})))/(exp({0F})+exp(-({0F}))))",
+      "ret_types": [
+        "float64"
+      ]
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "funcs": {
+    "Export": {
+      "expr": "export"
+    },
+    "Exit": {
+      "expr": "exit"
+    },
+    "Sleep": {
+      "expr": "sleep"
+    },
+    "Read": {
+      "expr": "IFS= read -r -s {0R}",
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ],
+      "result": "vars"
+    },
+    "ReadLine": {
+      "arg_types": ["io.Reader"],
+      "expr": "IFS= read -r -s {0R} <&{0}",
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ],
+      "result": "vars"
+    },
+    "SubStr": {
+      "arg_types": ["string", "int", "int"],
+      "expr": "\"${{*0}:{1}:{2}}\"",
+      "ret_types": [
+        "string"
+      ]
+    },
+    "Arg": {
+      "arg_types": ["int"],
+      "expr": "eval echo \\${{0}}",
+      "ret_types": [
+        "string"
+      ],
+      "result": "stdout"
+    },
+    "Args": {
+      "expr": "\"$@\"",
+      "ret_types": [
+        "[]string"
+      ]
+    },
+    "SetArgs": {
+      "expr": "set -- "
+    },
+    "NArgs": {
+      "expr": "$(( $# + 1 ))",
+      "ret_types": [
+        "int"
+      ]
+    },
+    "UnixTimeMs": {
+      "expr": "printf '%.0f' $( echo \"${EPOCHREALTIME:-$(date +%s)} * 1000\" | bc )",
+      "ret_types": [
+        "int"
+      ],
+      "result": "stdout"
+    }
+  }
+}

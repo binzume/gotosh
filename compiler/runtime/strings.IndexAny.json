@@ -1,4 +1,0 @@
-{
-  "arg_types": ["string", "string"],
-  "ret_types": ["int"]
-}

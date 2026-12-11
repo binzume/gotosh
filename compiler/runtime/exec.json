@@ -1,0 +1,19 @@
+{
+  "funcs": {
+    "Command": {
+      "ret_types": [
+        "*exec.Cmd"
+      ],
+      "expr": "echo -n ",
+      "result": "stdout"
+    },
+    "Cmd.Output": {
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ],
+      "expr": "bash -c",
+      "result": "stdout"
+    }
+  }
+}

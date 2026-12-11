@@ -1,0 +1,78 @@
+{
+  "funcs": {
+    "Append": {
+      "arg_types": [
+        "string",
+        "string",
+        "string"
+      ],
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ],
+      "requires": [
+        "jqjson.Filter"
+      ]
+    },
+    "AppendString": {
+      "arg_types": [
+        "string",
+        "string",
+        "string"
+      ],
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ],
+      "requires": [
+        "jqjson.Filter"
+      ]
+    },
+    "Build": {
+      "arg_types": [
+        "string",
+        "...string"
+      ],
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ]
+    },
+    "Filter": {
+      "arg_types": [
+        "string",
+        "string",
+        "...string"
+      ],
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ]
+    },
+    "Get": {
+      "arg_types": [
+        "string",
+        "string"
+      ],
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ],
+      "requires": [
+        "jqjson.Filter"
+      ]
+    },
+    "Type": {
+      "arg_types": [
+        "string"
+      ],
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ],
+      "requires": [
+        "jqjson.Filter"
+      ]
+    }
+  }
+}

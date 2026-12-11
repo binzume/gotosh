@@ -1,0 +1,100 @@
+{
+  "funcs": {
+    "Contains": {
+      "arg_types": [
+        "string",
+        "string"
+      ],
+      "ret_types": [
+        "bool"
+      ]
+    },
+    "Join": {
+      "arg_types": ["[]string", "string"],
+      "expr": "IFS={1} {0R}=\"${{*0}[*]}\"",
+      "ret_types": [
+        "string"
+      ],
+      "result": "vars"
+    },
+    "Index": {
+      "arg_types": [
+        "string",
+        "string"
+      ],
+      "ret_types": [
+        "int"
+      ]
+    },
+    "IndexAny": {
+      "arg_types": [
+        "string",
+        "string"
+      ],
+      "ret_types": [
+        "int"
+      ]
+    },
+    "Repeat": {
+      "arg_types": [
+        "string",
+        "int"
+      ],
+      "ret_types": [
+        "string"
+      ]
+    },
+    "ReplaceAll": {
+      "arg_types": [
+        "string",
+        "string",
+        "string"
+      ],
+      "ret_types": [
+        "string"
+      ]
+    },
+    "ToLower": {
+      "arg_types": [
+        "string"
+      ],
+      "ret_types": [
+        "string"
+      ]
+    },
+    "ToUpper": {
+      "arg_types": [
+        "string"
+      ],
+      "ret_types": [
+        "string"
+      ]
+    },
+    "TrimPrefix": {
+      "arg_types": [
+        "string",
+        "string"
+      ],
+      "ret_types": [
+        "string"
+      ]
+    },
+    "TrimSpace": {
+      "arg_types": [
+        "string"
+      ],
+      "ret_types": [
+        "string"
+      ]
+    },
+    "TrimSuffix": {
+      "arg_types": [
+        "string",
+        "string"
+      ],
+      "ret_types": [
+        "string"
+      ]
+    }
+  }
+}

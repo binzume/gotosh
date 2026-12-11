@@ -186,7 +186,7 @@ func Test_readExpression(t *testing.T) {
 		{"1 + 1", shExpression{expr: "1+1", typ: "INT_EXPR", retTypes: []Type{"int"}}, scanner.EOF},
 		{"1 == 1", shExpression{expr: "1 == 1", typ: "INT_EXPR", retTypes: []Type{"bool"}}, scanner.EOF},
 		{"!true", shExpression{expr: "!1", typ: "INT_EXPR", retTypes: []Type{"bool"}}, scanner.EOF},
-		{"1.5 * 1.5", shExpression{expr: "1.5*1.5", typ: "FLOAT_EXPR", retTypes: []Type{"float32"}}, scanner.EOF},
+		{"1.5 * 1.5", shExpression{expr: "1.5*1.5", typ: "BC_EXPR", retTypes: []Type{"float32"}}, scanner.EOF},
 		{`"ABC" == "DEF"`, shExpression{expr: `"ABC" == "DEF"`, typ: "STR_CMP", retTypes: []Type{"bool"}}, scanner.EOF},
 		{`len([]int{1,2,3})`, shExpression{expr: `3`, retTypes: []Type{"int"}}, scanner.EOF},
 		{`len(map[int]int{1:2, 2:3})`, shExpression{expr: `2`, retTypes: []Type{"int"}}, scanner.EOF},

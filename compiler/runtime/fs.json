@@ -1,0 +1,36 @@
+{
+  "funcs": {
+    "FileInfo.Name": {
+      "arg_types": ["fs.FileInfo"],
+      "expr": "basename {0}",
+      "ret_types": [
+        "string"
+      ],
+      "result": "stdout"
+    },
+    "FileInfo.Size": {
+      "arg_types": ["fs.FileInfo"],
+      "expr": "stat -c %s {0} 2>/dev/null || stat -f %z {0}",
+      "ret_types": [
+        "int"
+      ],
+      "result": "stdout"
+    },
+    "FileInfo.Mode": {
+      "arg_types": ["fs.FileInfo"],
+      "typ": "INT_EXPR",
+      "expr": "8#$(stat -c %a {0} 2>/dev/null || stat -f %p {0})",
+      "ret_types": [
+        "int"
+      ]
+    },
+    "FileInfo.IsDir": {
+      "arg_types": ["fs.FileInfo"],
+      "expr": "[ -d {0} ] && echo 1 || echo 0",
+      "ret_types": [
+        "bool"
+      ],
+      "result": "stdout"
+    }
+  }
+}

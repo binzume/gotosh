@@ -6,22 +6,34 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
 )
 
-//go:embed runtime/*.json runtime/*.sh
+//go:embed runtime
 var embeddedRuntime embed.FS
 
 type runtimeDefinition struct {
 	ArgTypes []Type   `json:"arg_types"`
 	RetTypes []Type   `json:"ret_types"`
 	Requires []string `json:"requires,omitempty"`
+	Expr     string   `json:"expr,omitempty"`
+	Typ      string   `json:"typ,omitempty"`
+	Result   string   `json:"result,omitempty"`
 	Body     string   `json:"-"`
 }
 
-func loadRuntimeFS(runtimeFS fs.FS, source string, defs map[string]runtimeDefinition) error {
+type runtimePackageDefinition struct {
+	Funcs map[string]runtimeDefinition `json:"funcs"`
+}
+
+type runtimePackageMetadata struct {
+	FloatExpressionKind string `json:"float_expression_kind"`
+}
+
+func loadRuntimeFS(runtimeFS fs.FS, source string, floatExpressionKind string, defs map[string]runtimeDefinition) error {
 	entries, err := fs.ReadDir(runtimeFS, ".")
 	if err != nil {
 		return err
@@ -31,25 +43,53 @@ func loadRuntimeFS(runtimeFS fs.FS, source string, defs map[string]runtimeDefini
 			continue
 		}
 		jsonPath := entry.Name()
-		name := strings.TrimSuffix(jsonPath, ".json")
-		shPath := name + ".sh"
+		pkg := strings.SplitN(strings.TrimSuffix(jsonPath, ".json"), ".", 2)[0]
 		data, err := fs.ReadFile(runtimeFS, jsonPath)
 		if err != nil {
 			return err
 		}
-		body, err := fs.ReadFile(runtimeFS, shPath)
-		if err != nil {
-			return fmt.Errorf("runtime %s: matching %s: %w", source, shPath, err)
-		}
-		var def runtimeDefinition
-		if err := json.Unmarshal(data, &def); err != nil {
+		var metadata runtimePackageMetadata
+		if err := json.Unmarshal(data, &metadata); err != nil {
 			return fmt.Errorf("runtime %s: %w", filepath.Join(source, jsonPath), err)
 		}
-		def.Body = string(body)
-		if strings.TrimSpace(def.Body) == "" {
-			return fmt.Errorf("runtime %s: empty shell body", filepath.Join(source, shPath))
+		if metadata.FloatExpressionKind != "" && metadata.FloatExpressionKind != floatExpressionKind {
+			// This definition targets a different float expression kind.
+			continue
 		}
-		defs[name] = def
+		var packageDef runtimePackageDefinition
+		if err := json.Unmarshal(data, &packageDef); err != nil {
+			return fmt.Errorf("runtime %s: %w", filepath.Join(source, jsonPath), err)
+		}
+		if packageDef.Funcs == nil {
+			return fmt.Errorf("runtime %s: missing funcs object", filepath.Join(source, jsonPath))
+		}
+		funcNames := make([]string, 0, len(packageDef.Funcs))
+		for funcName := range packageDef.Funcs {
+			funcNames = append(funcNames, funcName)
+		}
+		sort.Strings(funcNames)
+		for _, funcName := range funcNames {
+			name := pkg + "." + funcName
+			shPath := path.Join(pkg, funcName+".sh")
+			def := packageDef.Funcs[funcName]
+			if def.Expr != "" && strings.TrimSpace(def.Expr) == "" {
+				return fmt.Errorf("runtime %s: func %s has empty expr", filepath.Join(source, jsonPath), funcName)
+			}
+			if def.Result != "" && def.Result != "stdout" && def.Result != "vars" {
+				return fmt.Errorf("runtime %s: func %s has unsupported result %q", filepath.Join(source, jsonPath), funcName, def.Result)
+			}
+			if def.Expr == "" {
+				body, err := fs.ReadFile(runtimeFS, shPath)
+				if err != nil {
+					return fmt.Errorf("runtime %s: matching %s: %w", source, shPath, err)
+				}
+				def.Body = string(body)
+				if strings.TrimSpace(def.Body) == "" {
+					return fmt.Errorf("runtime %s: empty shell body", filepath.Join(source, shPath))
+				}
+			}
+			defs[name] = def
+		}
 	}
 	return nil
 }
@@ -63,24 +103,39 @@ func (s *state) loadRuntimeDefinitions() error {
 		return err
 	}
 	defs := map[string]runtimeDefinition{}
-	if err := loadRuntimeFS(runtimeFS, "embedded runtime", defs); err != nil {
+	if err := loadRuntimeFS(runtimeFS, "embedded runtime", s.floatExpressionKind, defs); err != nil {
 		return err
 	}
 	if dirs := os.Getenv("GOTOSH_RUNTIME_DIR"); dirs != "" {
 		for _, dir := range filepath.SplitList(dirs) {
-			if err := loadRuntimeFS(os.DirFS(dir), dir, defs); err != nil {
+			if err := loadRuntimeFS(os.DirFS(dir), dir, s.floatExpressionKind, defs); err != nil {
 				return err
 			}
 		}
 	}
 	s.runtimeDefs = defs
 	for name, def := range defs {
+		expr := def.Expr
+		if expr == "" {
+			expr = "GOTOSH_RT_" + strings.ReplaceAll(name, ".", "__")
+		}
+		// Expression templates use declared arguments; variable results also need
+		// template substitution to assign their return values without input args.
+		template := def.Expr != "" && (len(def.ArgTypes) > 0 || def.Result == "vars")
+		stdout := def.Expr == "" || def.Result == "stdout"
+		primaryIdx := 0
+		if def.Result == "vars" {
+			stdout = false
+			primaryIdx = -1
+		}
 		s.funcs[name] = shExpression{
-			expr:       "GOTOSH_RT_" + strings.ReplaceAll(name, ".", "__"),
+			expr:       expr,
+			typ:        def.Typ,
 			argTypes:   def.ArgTypes,
 			retTypes:   def.RetTypes,
-			primaryIdx: 0,
-			stdout:     true,
+			primaryIdx: primaryIdx,
+			stdout:     stdout,
+			template:   template,
 		}
 	}
 	return nil

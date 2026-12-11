@@ -1,0 +1,27 @@
+{
+  "funcs": {
+    "Print": {
+      "expr": "echo -n"
+    },
+    "Println": {
+      "expr": "echo"
+    },
+    "Printf": {
+      "expr": "printf"
+    },
+    "Sprint": {
+      "ret_types": [
+        "string"
+      ],
+      "expr": "echo -n",
+      "result": "stdout"
+    },
+    "Sprintf": {
+      "ret_types": [
+        "string"
+      ],
+      "expr": "printf",
+      "result": "stdout"
+    }
+  }
+}

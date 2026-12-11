@@ -1,0 +1,31 @@
+{
+  "funcs": {
+    "Pi": {
+      "expr": "3.141592653589793",
+      "typ": "VALUE",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "E": {
+      "expr": "2.718281828459045",
+      "typ": "VALUE",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "NaN": {
+      "expr": "\"NaN\"",
+      "typ": "VALUE",
+      "ret_types": [
+        "float64"
+      ]
+    },
+    "IsNaN": {
+      "arg_types": ["float64"],
+      "expr": "[[ \"{0}\" == *[nN][aA][nN]* || \"{0}\" == *[iI][nN][dD]* ]] && echo 1 || echo 0",
+      "result": "stdout",
+      "ret_types": ["bool"]
+    }
+  }
+}

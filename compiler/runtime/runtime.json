@@ -1,0 +1,27 @@
+{
+  "funcs": {
+    "Compiler": {
+      "expr": "'gotosh'",
+      "typ": "VALUE",
+      "ret_types": [
+        "string"
+      ]
+    },
+    "GOARCH": {
+      "expr": "uname -m",
+      "typ": "VALUE",
+      "ret_types": [
+        "string"
+      ],
+      "result": "stdout"
+    },
+    "GOOS": {
+      "expr": "uname -o",
+      "typ": "VALUE",
+      "ret_types": [
+        "string"
+      ],
+      "result": "stdout"
+    }
+  }
+}

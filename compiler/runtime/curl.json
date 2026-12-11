@@ -1,0 +1,47 @@
+{
+  "funcs": {
+    "Do": {
+      "arg_types": [
+        "string",
+        "string",
+        "string",
+        "...string"
+      ],
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ]
+    },
+    "Download": {
+      "arg_types": [
+        "string",
+        "string",
+        "...string"
+      ],
+      "ret_types": [
+        "StatusCode"
+      ]
+    },
+    "Get": {
+      "arg_types": [
+        "string",
+        "...string"
+      ],
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ]
+    },
+    "Post": {
+      "arg_types": [
+        "string",
+        "string",
+        "...string"
+      ],
+      "ret_types": [
+        "string",
+        "StatusCode"
+      ]
+    }
+  }
+}
