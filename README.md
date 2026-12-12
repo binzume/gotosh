@@ -114,9 +114,15 @@ main "${@}"
 - [strings.Split](https://pkg.go.dev/strings#Split)
 - [strings.Join](https://pkg.go.dev/strings#Join)
 - [strings.Contains](https://pkg.go.dev/strings#Contains)
+- [strings.HasPrefix](https://pkg.go.dev/strings#HasPrefix)
+- [strings.HasSuffix](https://pkg.go.dev/strings#HasSuffix)
 - [strings.IndexAny](https://pkg.go.dev/strings#IndexAny)
 - [strconv.Atoi](https://pkg.go.dev/strconv#Atoi)
+- [strconv.FormatBool](https://pkg.go.dev/strconv#FormatBool)
 - [strconv.Itoa](https://pkg.go.dev/strconv#Itoa)
+- [strconv.ParseBool](https://pkg.go.dev/strconv#ParseBool)
+- [strconv.ParseFloat](https://pkg.go.dev/strconv#ParseFloat)
+- [strconv.ParseInt](https://pkg.go.dev/strconv#ParseInt)
 - [os.Exit](https://pkg.go.dev/os#Exit)
 - [os.Chdir](https://pkg.go.dev/os#Chdir)
 - [os.Getwd](https://pkg.go.dev/os#Getwd)
@@ -138,6 +144,8 @@ main "${@}"
 - [os.Rename](https://pkg.go.dev/os#Rename)
 - [os.Pipe](https://pkg.go.dev/os#Pipe)
 - mathパッケージの関数の使用方法は下の説明と [math_sample.go](examples/math_sample.go) を参照してください。
+
+`strconv.Parse*` は有効な入力を対象とし、パースエラーの扱いは未対応です。`ParseInt` は10進数、`ParseFloat` は通常の有限10進表記を扱います。`bitSize` による範囲や精度の調整も行いません。
 
 ### 追加パッケージ
 

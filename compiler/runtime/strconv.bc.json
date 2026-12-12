@@ -1,0 +1,11 @@
+{
+  "float_expression_kind": "BC_EXPR",
+  "funcs": {
+    "ParseFloat": {
+      "arg_types": ["string", "int"],
+      "ret_types": ["float64", "StatusCode"],
+      "typ": "BC_EXPR",
+      "expr": "{0}"
+    }
+  }
+}

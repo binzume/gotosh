@@ -11,51 +11,67 @@ func getMessage(name string) string {
 }
 
 func main() {
-	s := "abcdefghijk\nxyz"
-	fmt.Println("s=", s)
-	fmt.Println("len(s)", len(s))
-	fmt.Println("slice string", s[1+2:5+3])
-	fmt.Println("s[5]", string(s[5]))
+	// Slice-based strings.Split and strings.Join are shown in slice_sample.go.
+	fmt.Println("=== String values ===")
+	s := "gotosh"
+	fmt.Println("s =", s)
+	fmt.Println("len(s) =", len(s))
+	fmt.Println("s[0:4] =", s[0:4])
+	fmt.Println("string(s[4]) =", string(s[4]))
+	fmt.Println("s + \"!\" =", s+"!")
 
-	s0 := "123" + "ABC" + "\"qqq\""
-	s0 = "zzz" + s0 + " yyy"
-	fmt.Println("s=", s0)
-	fmt.Println("to upper", strings.ToUpper(s0))
-	fmt.Println("to lower", strings.ToLower(s0))
-	fmt.Println("replace", strings.ReplaceAll(s0, "z", "0"))
-	fmt.Println("trim prefix", strings.TrimPrefix(s0, "zzz"))
-	fmt.Println("trim suffix", strings.TrimSuffix(s0, "yyy"))
-	if strings.Contains(s0, "ABC\"") {
-		fmt.Println("contains ABC\"")
-	}
-	if strings.Contains(s0, "ABCD") {
-		fmt.Println("contains ABCD")
-	}
-	fmt.Println("indexAny", strings.IndexAny(s0, "BCD"))
-	s0 = "  " + s0 + "  "
-	fmt.Println("s=", s0)
-	fmt.Println("trim space", strings.TrimSpace(s0))
+	fmt.Println("\n=== String transformations ===")
+	text := "Go to shell"
+	fmt.Println("text =", text)
+	fmt.Println("ToUpper =", strings.ToUpper(text))
+	fmt.Println("ToLower =", strings.ToLower(text))
+	fmt.Println("ReplaceAll =", strings.ReplaceAll(text, "o", "0"))
+	fmt.Println("Contains(\"to\") =", strconv.FormatBool(strings.Contains(text, "to")))
+	fmt.Println("Contains(\"Go to bash\") =", strconv.FormatBool(strings.Contains(text, "Go to bash")))
+	fmt.Println("HasPrefix(\"Go\") =", strconv.FormatBool(strings.HasPrefix(text, "Go")))
+	fmt.Println("HasSuffix(\"shell\") =", strconv.FormatBool(strings.HasSuffix(text, "shell")))
 
-	fmt.Println("msg:", getMessage("foobar"))
+	fmt.Println("\n=== Trimming ===")
+	fmt.Println("TrimPrefix =", strings.TrimPrefix("prefix: value", "prefix: "))
+	fmt.Println("TrimSuffix =", strings.TrimSuffix("value :suffix", " :suffix"))
+	fmt.Println("TrimSpace =", strings.TrimSpace("  padded text  "))
 
-	fmt.Print(123, 456)
-	fmt.Println("#Println#", 123)
-	fmt.Printf("#Printf %d %04d %s\n", 123, 45, "#test#")
-	fmt.Sprint("#Println#", "#test#")
-	fmt.Sprintf("#Printf %d %04d %s", 123, 45, "#test#")
-	s1 := fmt.Sprint("#Sprint#")
-	s2 := fmt.Sprintln("#Sprintln#", "#test#")
-	s3 := fmt.Sprintf("#Sprintf %d %04d %s", 123, 45, "#test#")
-	fmt.Println(s1, s2, s3)
+	fmt.Println("\n=== Searching and repeating ===")
+	fmt.Println("Index(\"hello, world\", \"world\") =", strings.Index("hello, world", "world"))
+	fmt.Println("IndexAny(\"gopher\", \"aeiou\") =", strings.IndexAny("gopher", "aeiou"))
+	fmt.Println("Repeat(\"go\", 3) =", strings.Repeat("go", 3))
 
+	fmt.Println("\n=== Number/string conversion ===")
+	// Parse examples use valid inputs and ignore the error return.
 	intValue, _ := strconv.Atoi("12345")
-	strValue := strconv.Itoa(67890)
+	stringValue := strconv.Itoa(67890)
+	fmt.Println("Atoi(\"12345\") =", intValue)
+	fmt.Println("Itoa(67890) =", stringValue)
+	fmt.Println("FormatBool(true) =", strconv.FormatBool(true))
+	fmt.Println("FormatBool(false) =", strconv.FormatBool(false))
+	parsedBool, _ := strconv.ParseBool("True")
+	fmt.Println("ParseBool(\"True\") =", strconv.FormatBool(parsedBool))
+	parsedFalse, _ := strconv.ParseBool("0")
+	fmt.Println("ParseBool(\"0\") =", strconv.FormatBool(parsedFalse))
+	parsedInt, _ := strconv.ParseInt("-12345", 10, 64)
+	fmt.Println("ParseInt(\"-12345\", 10, 64) =", parsedInt)
+	parsedFloat, _ := strconv.ParseFloat("3.125", 64)
+	fmt.Printf("ParseFloat(\"3.125\", 64) = %.3f\n", parsedFloat)
 
-	fmt.Println(intValue, strValue)
+	fmt.Println("\n=== Formatted output ===")
+	fmt.Print("Print + Println: ")
+	fmt.Println("Print has no newline; Println ends this line.")
+	fmt.Printf("Printf: item %04d\n", 45)
+	fmt.Println("Sprint(42, 23) =", fmt.Sprint(42, 23))
+	fmt.Println("Sprintf =", fmt.Sprintf("id=%04d", 23))
+	fmt.Println("Sprintln output:")
+	fmt.Print(fmt.Sprintln("name=", "Go"))
 
-	s = ""
-	for s != "....." {
-		s += "."
+	fmt.Println("\n=== String construction ===")
+	fmt.Println("getMessage =", getMessage("Go"))
+	dots := ""
+	for dots != "....." {
+		dots += "."
 	}
-	fmt.Println(s)
+	fmt.Println("loop-built string =", dots)
 }

@@ -9,6 +9,14 @@
         "bool"
       ]
     },
+    "HasPrefix": {
+      "arg_types": ["string", "string"],
+      "ret_types": ["bool"]
+    },
+    "HasSuffix": {
+      "arg_types": ["string", "string"],
+      "ret_types": ["bool"]
+    },
     "Join": {
       "arg_types": ["[]string", "string"],
       "expr": "IFS={1} {0R}=\"${{*0}[*]}\"",

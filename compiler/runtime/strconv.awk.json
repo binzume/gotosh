@@ -1,0 +1,11 @@
+{
+  "float_expression_kind": "AWK_EXPR",
+  "funcs": {
+    "ParseFloat": {
+      "arg_types": ["string", "int"],
+      "ret_types": ["float64", "StatusCode"],
+      "typ": "AWK_EXPR",
+      "expr": "{0}"
+    }
+  }
+}

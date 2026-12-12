@@ -5,10 +5,28 @@
       "ret_types": ["int", "StatusCode"],
       "expr": "{0}"
     },
+    "FormatBool": {
+      "arg_types": ["bool"],
+      "ret_types": ["string"],
+      "expr": "if [ \"{0}\" -eq 0 ]; then printf '%s' false; else printf '%s' true; fi",
+      "result": "stdout"
+    },
     "Itoa": {
       "arg_types": ["int"],
       "ret_types": ["string"],
       "expr": "{0}"
+    },
+    "ParseBool": {
+      "arg_types": ["string"],
+      "ret_types": ["bool", "StatusCode"],
+      "expr": "case \"{0}\" in 1|t|T|TRUE|true|True) echo 1 ;; 0|f|F|FALSE|false|False) echo 0 ;; *) echo 0 ;; esac",
+      "result": "stdout"
+    },
+    "ParseInt": {
+      "arg_types": ["string", "int", "int"],
+      "ret_types": ["int", "StatusCode"],
+      "expr": "printf '%d' {0}",
+      "result": "stdout"
     }
   }
 }
