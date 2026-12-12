@@ -1,9 +1,11 @@
 # Go to sh
 
-Go(のサブセット)で書かれたプログラムをシェルスクリプトに変換(トランスパイル)するプログラムです。
+Goのサブセットで書かれたプログラムをシェルスクリプトに変換(トランスパイル)するプログラムです。
 Goで実装されています。
 
 シェルスクリプトを型付きの言語で書くために実装しました。
+シェルスクリプトをある種の機械語として扱うのではなく、人間が読めるスクリプトを出力するようにしています。そのため、シェルスクリプトで簡単に表現できないGoの機能はサポートしません。
+
 Goでコンパイルしたバイナリを実行するのが困難な環境のために作ったので、可能な限りBusyBoxのash等でも動作するようにしています。
 
 Supported:
@@ -135,13 +137,7 @@ main "${@}"
 - [os.RemoveAll](https://pkg.go.dev/os#RemoveAll)
 - [os.Rename](https://pkg.go.dev/os#Rename)
 - [os.Pipe](https://pkg.go.dev/os#Pipe)
-- [math.Sqrt](https://pkg.go.dev/math#Sqrt)
-- [math.Pow](https://pkg.go.dev/math#Pow)
-- [math.Exp](https://pkg.go.dev/math#Exp)
-- [math.Log](https://pkg.go.dev/math#Log)
-- [math.Sin](https://pkg.go.dev/math#Sin)
-- [math.Cos](https://pkg.go.dev/math#Cos)
-- [math.Atan](https://pkg.go.dev/math#Atan)
+- mathパッケージの関数の使用方法は下の説明と [math_sample.go](examples/math_sample.go) を参照してください。
 
 ### 追加パッケージ
 
@@ -190,14 +186,13 @@ Goの文法をすべてサポートしているわけではありません。以
 ## 型
 
 - 利用可能な型は、`int`, `string`, `float32/64` とそれらの struct や slice です
-- floatの演算には `bc` コマンドが使われます
 - ポインタ、mapは Bash 4.3 以降でのみ部分的にサポートされています
 
 ### struct
 
-structのサポートはまだ途中です。埋め込み等が無い単純なstructのみ対応しています。
+structのサポートは部分的です。埋め込み等が無い単純なstructのみ対応しています。
 
-- sliceも入れることはできません
+- sliceやmapを入れることはできません
 - struct中にstructを直接定義できません
 - 初期化時にフィールド名を指定できません
 - structを返す関数を式の途中で使えません(一度変数に代入してください)
@@ -236,6 +231,21 @@ var b2 = B{b: "abc"} // Not supproted
 ### map
 
 Bash専用で、単純な代入や参照のみサポートします。keyはstringのみ、要素はintやstring等のシンプルな型のみです。また、関数がmapを返すこともできません。
+
+## 浮動小数点数
+
+浮動小数点演算には BC または AWK のバックエンドを使います。既定は BC です。AWK を選ぶ場合は、コンパイラの呼び出し前に `compiler.FloatExpressionKind = "AWK_EXPR"` を設定します。現在はコマンドラインから切り替えるオプションはありません。
+
+BC は任意の桁数で演算できます。[`shell.SetFloatPrecision`](shell/builtin.go) に桁数を渡すと、小数点以下の演算精度を設定できます。たとえば、次のコードは円周率を1000桁で計算します。
+
+```go
+shell.SetFloatPrecision(1000)
+fmt.Println("Pi:", math.Atan(1)*4)
+```
+
+BC は NaN を数値として扱えません。`math.NaN()` / `math.IsNaN()` と `math.Inf()` / `math.IsInf()` は値の生成・判定に対応しますが、それらを含む演算の結果はバックエンドに依存します。
+
+利用できる math 関数の使用例は [math_sample.go](examples/math_sample.go) を参照してください。
 
 ## 関数
 
@@ -282,15 +292,6 @@ func main() {
 ### shell.Do()
 
 トランスパイル時に渡された文字列をシェルスクリプトとして出力します。単一の文字列リテラルのみ利用できます。
-
-### shell.SetFloatPrecision()
-
-float型の精度を指定します。例えば、以下のプログラムをトランスパイルして実行すると円周率を1000桁出力します。
-
-```go
-	shell.SetFloatPrecision(1000)
-	fmt.Println("Pi:", math.Atan(1)*4)
-```
 
 # Security
 

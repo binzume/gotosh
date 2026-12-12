@@ -21,9 +21,21 @@
         "float64"
       ]
     },
+    "Inf": {
+      "arg_types": ["int"],
+      "expr": "if [ \"{0}\" -lt 0 ]; then printf '%s' '-Inf'; else printf '%s' '+Inf'; fi",
+      "result": "stdout",
+      "ret_types": ["float64"]
+    },
     "IsNaN": {
       "arg_types": ["float64"],
       "expr": "[[ \"{0}\" == *[nN][aA][nN]* || \"{0}\" == *[iI][nN][dD]* ]] && echo 1 || echo 0",
+      "result": "stdout",
+      "ret_types": ["bool"]
+    },
+    "IsInf": {
+      "arg_types": ["float64", "int"],
+      "expr": "case \"{0}\" in +[iI][nN][fF]|[iI][nN][fF]) [ \"{1}\" -ge 0 ] && echo 1 || echo 0 ;; -[iI][nN][fF]) [ \"{1}\" -le 0 ] && echo 1 || echo 0 ;; *) echo 0 ;; esac",
       "result": "stdout",
       "ret_types": ["bool"]
     }

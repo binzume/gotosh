@@ -12,13 +12,25 @@
     "Ceil": {
       "arg_types": ["float64"],
       "typ": "BC_EXPR",
-      "expr": "x={0F}; p=scale; scale=0; i=x/1; scale=p; if (x>i) i+1 else i",
+      "expr": "x={0F}; p=scale; scale=0; i=x/1; scale=p; i+(x>i)",
+      "ret_types": ["float64"]
+    },
+    "Floor": {
+      "arg_types": ["float64"],
+      "typ": "BC_EXPR",
+      "expr": "x={0F}; p=scale; scale=0; i=x/1; scale=p; i-(x<i)",
+      "ret_types": ["float64"]
+    },
+    "Trunc": {
+      "arg_types": ["float64"],
+      "typ": "BC_EXPR",
+      "expr": "x={0F}; p=scale; scale=0; i=x/1; scale=p; i",
       "ret_types": ["float64"]
     },
     "Abs": {
       "arg_types": ["float64"],
       "typ": "BC_EXPR",
-      "expr": "x={0F}; if (x<0) -x else x",
+      "expr": "x={0F}; x*(1-2*(x<0))",
       "ret_types": [
         "float64"
       ]
@@ -31,10 +43,22 @@
         "float64"
       ]
     },
+    "Max": {
+      "arg_types": ["float64", "float64"],
+      "typ": "BC_EXPR",
+      "expr": "x={0F}; y={1F}; if (x>y) x else y",
+      "ret_types": ["float64"]
+    },
+    "Min": {
+      "arg_types": ["float64", "float64"],
+      "typ": "BC_EXPR",
+      "expr": "x={0F}; y={1F}; if (x<y) x else y",
+      "ret_types": ["float64"]
+    },
     "Round": {
       "arg_types": ["float64"],
       "typ": "BC_EXPR",
-      "expr": "x={0F}; p=scale; scale=0; if (x<0) q=(x-0.5)/1; else q=(x+0.5)/1; scale=p; q",
+      "expr": "x={0F}; p=scale; scale=0; q=(x+0.5-(x<0))/1; scale=p; q",
       "ret_types": [
         "float64"
       ]
@@ -62,6 +86,18 @@
       "ret_types": [
         "float64"
       ]
+    },
+    "Log2": {
+      "arg_types": ["float64"],
+      "typ": "BC_EXPR",
+      "expr": "l({0F})/l(2)",
+      "ret_types": ["float64"]
+    },
+    "Log10": {
+      "arg_types": ["float64"],
+      "typ": "BC_EXPR",
+      "expr": "l({0F})/l(10)",
+      "ret_types": ["float64"]
     },
     "Sin": {
       "arg_types": ["float64"],
@@ -114,7 +150,7 @@
     "Atan2": {
       "arg_types": ["float64", "float64"],
       "typ": "BC_EXPR",
-      "expr": "y={0F}; x={1F}; if (x>0) a(y/x); else if (x<0) if (y>=0) a(y/x)+4*a(1); else a(y/x)-4*a(1); else if (y>0) 2*a(1); else if (y<0) -2*a(1); else 0",
+      "expr": "y={0F}; x={1F}; p=4*a(1); d=x+(x==0); q=a(y/d); q*(x>0)+(q+p)*(x<0)*(y>=0)+(q-p)*(x<0)*(y<0)+(p/2)*(x==0)*(y>0)-(p/2)*(x==0)*(y<0)",
       "ret_types": [
         "float64"
       ]
