@@ -3,6 +3,26 @@
     "*os.File": "int"
   },
   "funcs": {
+    "Args": {
+      "expr": "\"$0\" \"$@\"",
+      "typ": "VALUE",
+      "ret_types": ["[]string"]
+    },
+    "Stdin": {
+      "expr": "0",
+      "typ": "VALUE",
+      "ret_types": ["*os.File"]
+    },
+    "Stdout": {
+      "expr": "1",
+      "typ": "VALUE",
+      "ret_types": ["*os.File"]
+    },
+    "Stderr": {
+      "expr": "1",
+      "typ": "VALUE",
+      "ret_types": ["*os.File"]
+    },
     "Exit": {
       "expr": "exit"
     },

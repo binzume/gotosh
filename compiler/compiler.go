@@ -162,17 +162,12 @@ func (s *state) IsType(t Type, prefix string) bool {
 }
 
 func (s *state) Scan() rune {
-	if s.skipNextScan {
-		s.skipNextScan = false
-	} else {
-		for {
-			s.lastToken = s.sc.Scan()
-			if s.lastToken != scanner.Comment {
-				break
-			}
+	if !s.skipNextScan {
+		for s.lastToken = s.sc.Scan(); s.lastToken == scanner.Comment; s.lastToken = s.sc.Scan() {
 			s.pendingComments = append(s.pendingComments, s.sc.TokenText())
 		}
 	}
+	s.skipNextScan = false
 	return s.lastToken
 }
 
@@ -183,10 +178,18 @@ func (s *state) PeekToken() rune {
 }
 
 func (s *state) ScanToken(t rune) string {
-	if s.Scan(); s.lastToken != t {
+	if s.Scan() != t {
 		fmt.Fprintf(os.Stderr, "Unexpected token %s: %s (expected %s)\n", s.sc.Position, s.sc.TokenText(), scanner.TokenString(t))
 	}
 	return s.sc.TokenText()
+}
+
+func (s *state) flushPendingComments() {
+	for _, comment := range s.pendingComments {
+		indent := strings.Repeat("  ", len(s.cl))
+		s.Writeln("# " + strings.ReplaceAll(strings.Trim(comment, "/* "), "\n", "\n"+indent+"# "))
+	}
+	s.pendingComments = nil
 }
 
 func (s *state) FlushLine() {
@@ -895,16 +898,8 @@ func (s *state) procElse() {
 }
 
 func (s *state) compile(endDepth int) {
-	for {
-		tok := s.Scan()
-		for _, comment := range s.pendingComments {
-			indent := strings.Repeat("  ", len(s.cl))
-			s.Writeln("# " + strings.ReplaceAll(strings.Trim(comment, "/* "), "\n", "\n"+indent+"# "))
-		}
-		s.pendingComments = nil
-		if tok == scanner.EOF {
-			break
-		}
+	for tok := s.Scan(); tok != scanner.EOF; tok = s.Scan() {
+		s.flushPendingComments()
 		if tok == '}' && len(s.cl) > 0 {
 			s.EndBlock()
 			if len(s.cl) == endDepth {
@@ -958,6 +953,7 @@ func (s *state) compile(endDepth int) {
 			fmt.Fprintf(os.Stderr, "Unknown token %s: %s\n", s.sc.Position, s.sc.TokenText())
 		}
 	}
+	s.flushPendingComments()
 	s.FlushLine()
 }
 

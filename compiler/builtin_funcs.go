@@ -37,8 +37,6 @@ var InitBuiltInFuncs = func(s *state) {
 		"pipe.ExecPipeOutput": {retTypes: []Type{"string", "StatusCode"}, stdout: true, applyValues: pipeCommand},
 		"shell.Exec":          {retTypes: []Type{"string", "StatusCode"}, stdout: true},
 		"shell.Do":            {retTypes: []Type{"StatusCode"}, applyValues: func(e *shExpression, arg []string) { e.expr = strings.TrimSpace(trimQuote(arg[0])) }, primaryIdx: -1},
-		"shell.Trap":          {applyValues: func(e *shExpression, arg []string) { e.expr = "trap '" + arg[0] + "' 0 1 2 15" }, primaryIdx: -1},
-		"shell.IsShellScript": {expr: "1", typ: "VALUE", retTypes: []Type{"bool"}},
 
 		"shell.SetFloatPrecision": {applyValues: func(e *shExpression, arg []string) {
 			if p, err := strconv.Atoi(arg[0]); err == nil && p >= 0 {
@@ -62,10 +60,6 @@ var InitBuiltInFuncs = func(s *state) {
 			e.expr = "IFS=" + arg[1] + " _tmp0=(" + trimQuote(arg[0]) + ") ;echo \"${_tmp0[@]}\""
 		}},
 		// os
-		"os.Stdin":  {expr: "0", typ: "VALUE", retTypes: []Type{"*os.File"}},
-		"os.Stdout": {expr: "1", typ: "VALUE", retTypes: []Type{"*os.File"}},
-		"os.Stderr": {expr: "1", typ: "VALUE", retTypes: []Type{"*os.File"}},
-		"os.Args":   {expr: `"$0" "$@"`, typ: "VALUE", retTypes: []Type{"[]string"}},
 		"os.Getenv": {applyValues: func(e *shExpression, arg []string) {
 			e.expr = "\"${" + trimQuote(arg[0]) + "}\""
 		}, retTypes: []Type{"string"}},

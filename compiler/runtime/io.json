@@ -1,0 +1,7 @@
+{
+  "types": {
+    "io.Reader": "int",
+    "io.Writer": "int"
+  },
+  "funcs": {}
+}

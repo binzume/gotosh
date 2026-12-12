@@ -3,21 +3,21 @@ package main
 
 import (
 	"fmt"
-	"os"
+	"io"
 	"strings"
 
 	"github.com/binzume/gotosh/shell"
 	"github.com/binzume/gotosh/shell/pipe"
 )
 
-func produce(_ *os.File, out *os.File, _ ...string) shell.StatusCode {
+func produce(_ io.Reader, out io.Writer, _ ...string) shell.StatusCode {
 	fmt.Fprintln(out, "alpha")
 	fmt.Fprintln(out, "beta")
 	fmt.Fprintln(out, "gamma")
 	return 0
 }
 
-func upper(in, out *os.File, _ ...string) shell.StatusCode {
+func upper(in io.Reader, out io.Writer, _ ...string) shell.StatusCode {
 	for {
 		line, statusCode := shell.ReadLine(in)
 		if statusCode != 0 {

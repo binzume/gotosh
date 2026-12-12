@@ -1,5 +1,14 @@
 {
   "funcs": {
+    "IsShellScript": {
+      "expr": "1",
+      "typ": "VALUE",
+      "ret_types": ["bool"]
+    },
+    "Trap": {
+      "arg_types": ["func()"],
+      "expr": "trap '{0}' 0 1 2 15"
+    },
     "Export": {
       "expr": "export"
     },

@@ -10,9 +10,9 @@ import (
 )
 
 // Stage is one streaming stage in an ExecPipe. The first two arguments are
-// the input and output file descriptors. Additional arguments are stage-specific
+// the input reader and output writer. Additional arguments are stage-specific
 // values.
-type Stage func(in, out *os.File, args ...string) shell.StatusCode
+type Stage func(in io.Reader, out io.Writer, args ...string) shell.StatusCode
 
 // Bind pairs a stage function with its optional arguments for ExecPipe.
 func Bind(fn Stage, args ...string) Stage {
@@ -20,7 +20,7 @@ func Bind(fn Stage, args ...string) Stage {
 		return nil
 	}
 	boundArgs := append([]string(nil), args...)
-	return func(in, out *os.File, extra ...string) shell.StatusCode {
+	return func(in io.Reader, out io.Writer, extra ...string) shell.StatusCode {
 		stageArgs := make([]string, 0, len(boundArgs)+len(extra))
 		stageArgs = append(stageArgs, boundArgs...)
 		stageArgs = append(stageArgs, extra...)
