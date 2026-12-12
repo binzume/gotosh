@@ -508,7 +508,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 			typeHint = s.readType(true)
 			values = s.readValues()
 			t = ""
-		} else if tok == scanner.Ident || ((tok == '*' || tok == '&') && s.PeekToken() != '&' && strings.ContainsRune("=+-*/([\x00", lastTok)) {
+		} else if tok == scanner.Ident || ((tok == '*' || tok == '&') && strings.ContainsRune("=+-*/([\x00", lastTok) && s.PeekToken() != '&') {
 			derefPtr := tok == '*'
 			refPtr := tok == '&'
 			tok = scanner.Ident
