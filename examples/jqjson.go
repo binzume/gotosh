@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/binzume/gotosh/jqjson"
+	"github.com/binzume/gotosh/shell/jqjson"
 )
 
 func main() {

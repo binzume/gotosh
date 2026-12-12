@@ -42,11 +42,10 @@ func escapeShellString(s string) string {
 type Type string
 
 func (t Type) ElementType() Type {
-	if strings.HasPrefix(string(t), TYPE_ARRAY) || strings.HasPrefix(string(t), TYPE_MAP) {
-		p := strings.IndexRune(string(t), ']')
-		if p > 0 {
-			t = Type(string(t)[p+1:])
-		}
+	name := string(t)
+	if p := strings.IndexByte(name, ']'); p > 0 &&
+		(strings.HasPrefix(name, TYPE_ARRAY) || strings.HasPrefix(name, TYPE_MAP)) {
+		return Type(name[p+1:])
 	}
 	return t
 }
@@ -66,19 +65,19 @@ var asValueFunc = map[string]func(*shExpression) string{
 }
 
 type shExpression struct {
-	expr       string
-	typ        string
-	stdout     bool
-	argTypes   []Type
-	retTypes   []Type
-	primaryIdx int
-	lhs        []string
-	declare    bool
-	values     []string // for array, slice, struct
-	applyFunc  func(f *shExpression, arg []string)
-	applyFunc2 func(f *shExpression, arg []*shExpression)
-	template   bool
-	funcUsed   bool
+	expr             string
+	typ              string
+	stdout           bool
+	argTypes         []Type
+	retTypes         []Type
+	primaryIdx       int
+	lhs              []string
+	declare          bool
+	values           []string // for array, slice, struct
+	applyValues      func(f *shExpression, args []string)
+	applyExpressions func(f *shExpression, args []*shExpression)
+	template         bool
+	funcUsed         bool
 }
 
 func (f *shExpression) AsValue() string {
@@ -96,10 +95,10 @@ func (f *shExpression) AsValue() string {
 }
 
 func (f *shExpression) Values() []string {
-	if f.values != nil {
-		return f.values
+	if f.values == nil {
+		return []string{f.AsValue()}
 	}
-	return []string{f.AsValue()}
+	return f.values
 }
 
 func (f *shExpression) RetVarName(i int) string {
@@ -124,7 +123,7 @@ type loopInfo struct {
 }
 
 type state struct {
-	scanner.Scanner
+	sc                  scanner.Scanner
 	imports             map[string]string
 	funcs               map[string]shExpression
 	runtimeDefs         map[string]runtimeDefinition
@@ -133,6 +132,7 @@ type state struct {
 	cl                  []string
 	loopInfo            []loopInfo
 	lastToken           rune
+	pendingComments     []string
 	funcName            string
 	packageName         string
 	floatExpressionKind string
@@ -147,7 +147,7 @@ func newState() *state {
 	var s state
 	s.w = os.Stdout
 	s.vars = map[string]TypedName{}
-	s.types = map[Type]Type{"*os.File": "int", "*exec.Cmd": "string", "bool": "int"} // Use fd as *os.File
+	s.types = map[Type]Type{"*exec.Cmd": "string", "bool": "int"}
 	s.floatExpressionKind = FloatExpressionKind
 	InitBuiltInFuncs(&s)
 	return &s
@@ -165,7 +165,13 @@ func (s *state) Scan() rune {
 	if s.skipNextScan {
 		s.skipNextScan = false
 	} else {
-		s.lastToken = s.Scanner.Scan()
+		for {
+			s.lastToken = s.sc.Scan()
+			if s.lastToken != scanner.Comment {
+				break
+			}
+			s.pendingComments = append(s.pendingComments, s.sc.TokenText())
+		}
 	}
 	return s.lastToken
 }
@@ -178,16 +184,9 @@ func (s *state) PeekToken() rune {
 
 func (s *state) ScanToken(t rune) string {
 	if s.Scan(); s.lastToken != t {
-		fmt.Fprintf(os.Stderr, "Unexpected token %s: %s (expected %s)\n", s.Position, s.TokenText(), scanner.TokenString(t))
+		fmt.Fprintf(os.Stderr, "Unexpected token %s: %s (expected %s)\n", s.sc.Position, s.sc.TokenText(), scanner.TokenString(t))
 	}
-	return s.TokenText()
-}
-
-func (s *state) ScanWC() rune {
-	s.Mode &^= scanner.SkipComments
-	s.Scan()
-	s.Mode |= scanner.SkipComments
-	return s.lastToken
+	return s.sc.TokenText()
 }
 
 func (s *state) FlushLine() {
@@ -207,9 +206,7 @@ func (s *state) WriteString(str string) {
 }
 
 func (s *state) Writeln(str ...any) {
-	s.FlushLine()
-	s.Indent()
-	fmt.Fprintln(s.w, str...)
+	s.WriteString(fmt.Sprintln(str...))
 	s.middleofline = false
 }
 
@@ -226,27 +223,26 @@ func (s *state) EndBlock() {
 		s.writeExpr(s.loopInfo[len(s.loopInfo)-1].continueProc, "")
 		s.loopInfo = s.loopInfo[:len(s.loopInfo)-1]
 	}
-	t := s.cl[len(s.cl)-1]
+	s.bufLine = s.cl[len(s.cl)-1] + "\n" // for "else"
 	s.cl = s.cl[:len(s.cl)-1]
-	s.bufLine = t + "\n" // for "else"
 }
 
 func (s *state) parseImportPkg() {
 	if s.lastToken == scanner.Ident {
-		name := s.TokenText()
+		name := s.sc.TokenText()
 		s.imports[name] = trimQuote(s.ScanToken(scanner.String))
 	} else {
-		pkg := trimQuote(s.TokenText())
+		pkg := trimQuote(s.sc.TokenText())
 		s.imports[path.Base(pkg)] = pkg
 	}
 }
 
 func (s *state) parseImport() {
-	if s.Scan() == '(' {
-		for tok := s.Scan(); tok != scanner.EOF && tok != ')'; tok = s.Scan() {
-			s.parseImportPkg()
-		}
-	} else {
+	if s.Scan() != '(' {
+		s.parseImportPkg()
+		return
+	}
+	for tok := s.Scan(); tok != scanner.EOF && tok != ')'; tok = s.Scan() {
 		s.parseImportPkg()
 	}
 }
@@ -297,7 +293,7 @@ func (s *state) readType(scaned bool) Type {
 	}
 	t := ""
 	if tok := s.Scan(); tok == scanner.Ident {
-		t = s.TokenText()
+		t = s.sc.TokenText()
 		if t == "map" {
 			s.ScanToken('[')
 			t += "[" + string(s.readType(false)) + "]"
@@ -305,11 +301,11 @@ func (s *state) readType(scaned bool) Type {
 			t += string(s.readType(false))
 		} else if t == "func" {
 			_, argTypes := s.readFuncArgs(nil, nil)
-			line := s.Position.Line
+			line := s.sc.Position.Line
 			var retTypes []Type
 			if s.PeekToken() == '(' {
 				_, retTypes = s.readFuncArgs(nil, nil)
-			} else if s.Position.Line == line {
+			} else if s.sc.Position.Line == line {
 				if typ := s.readType(false); typ != "" {
 					retTypes = []Type{typ}
 				}
@@ -325,19 +321,18 @@ func (s *state) readType(scaned bool) Type {
 					ft := s.readType(true)
 					t = strings.ReplaceAll(t, ":,:", ":"+string(ft)+":") + string(ft) + ":"
 				} else {
-					t += s.TokenText() + ":"
+					t += s.sc.TokenText() + ":"
 				}
 				n++
 			}
-			t += s.TokenText() // }
+			t += s.sc.TokenText() // }
 		} else if _, ok := s.imports[t]; ok {
 			t += s.ScanToken('.') + s.ScanToken(scanner.Ident)
 		} else if _, ok := s.types[Type(s.packageName+"."+t)]; ok {
 			t = s.packageName + "." + t
 		}
 	} else if tok == '*' {
-		t = s.TokenText()
-		t += string(s.readType(false))
+		t = s.sc.TokenText() + string(s.readType(false))
 	} else if tok == '[' {
 		s.readExpression("int", "]", false) // ignore array size
 		t += "[]" + string(s.readType(false))
@@ -399,7 +394,7 @@ func (s *state) readFuncCall(name string, invoke bool) *shExpression {
 		}
 	}
 	if invoke {
-		s.Scan()
+		s.ScanToken('(')
 		for s.lastToken != scanner.EOF && s.lastToken != ')' {
 			args = append(args, s.readExpression("", ",)", false))
 		}
@@ -419,8 +414,8 @@ func (s *state) readFuncCall(name string, invoke bool) *shExpression {
 	}
 	e := &shExpression{expr: expr, typ: f.typ, retTypes: f.retTypes, primaryIdx: f.primaryIdx, stdout: f.stdout}
 
-	if f.applyFunc2 != nil {
-		f.applyFunc2(e, args)
+	if f.applyExpressions != nil {
+		f.applyExpressions(e, args)
 		return e
 	}
 
@@ -437,8 +432,8 @@ func (s *state) readFuncCall(name string, invoke bool) *shExpression {
 		}
 	}
 
-	if f.applyFunc != nil {
-		f.applyFunc(e, values)
+	if f.applyValues != nil {
+		f.applyValues(e, values)
 	} else if f.template {
 		e.expr = strings.ReplaceAll(e.expr, "{0R}", RET_PREFIX+"0")
 		e.expr = strings.ReplaceAll(e.expr, "{1R}", RET_PREFIX+"1")
@@ -470,7 +465,7 @@ func (s *state) readValues() (values []string) {
 
 func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) *shExpression {
 	expr := ""
-	l := s.Line
+	l := s.sc.Line
 	tokens := 0
 	declare := false
 	var lastExpr *shExpression
@@ -478,9 +473,9 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 	var expressionType Type = "int"
 	var lhs, lhs_candidate, values []string
 	var lastTok rune
-	for tok := s.Scan(); tok != scanner.EOF && (endToks != "" || strings.ContainsRune(".=*/%,:", lastTok) || s.Line == l); tok = s.Scan() {
-		t := s.TokenText()
-		l = s.Line
+	for tok := s.Scan(); tok != scanner.EOF && (endToks != "" || strings.ContainsRune(".=*/%,:", lastTok) || s.sc.Line == l); tok = s.Scan() {
+		t := s.sc.TokenText()
+		l = s.sc.Line
 		if tok == '}' && !strings.ContainsRune(endToks, tok) {
 			s.skipNextScan = true
 			break
@@ -518,16 +513,16 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 			refPtr := tok == '&'
 			tok = scanner.Ident
 			if derefPtr || refPtr {
-				s.Scan()
+				s.ScanToken(scanner.Ident)
 			}
-			t = s.TokenText()
+			t = s.sc.TokenText()
 			for tok := s.Scan(); tok == '.'; tok = s.Scan() {
 				if s.Scan() == '.' {
 					s.ScanToken('.')
 					s.ScanToken('.')
 					break
 				}
-				t += "." + s.TokenText()
+				t += "." + s.sc.TokenText()
 			}
 			s.skipNextScan = true
 			if s.vars[t].Type == "" && (s.vars[s.packageName+"."+t].Type != "" || s.types[Type(s.packageName+"."+t)] != "") {
@@ -547,7 +542,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 			}
 			lastVar = t
 			if s.lastToken == '[' {
-				s.Scan()
+				s.ScanToken('[')
 				var idx []*shExpression
 				for s.lastToken != scanner.EOF && s.lastToken != ']' {
 					idx = append(idx, s.readExpression("int", ":]", false))
@@ -591,15 +586,15 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 			if allowAssign && lhs == nil {
 				lhs_candidate = append(lhs_candidate, lt)
 			}
-		} else if strings.Contains("=!<>", t) && s.Peek() == '=' && lastTok != '<' && lastTok != '>' {
-			s.Scan()
+		} else if strings.Contains("=!<>", t) && s.sc.Peek() == '=' && lastTok != '<' && lastTok != '>' {
+			s.ScanToken('=')
 			t = " " + t + "= "
 			typeHint = "bool"
-		} else if tok == ':' && s.Peek() == '=' {
+		} else if tok == ':' && s.sc.Peek() == '=' {
 			declare = true
 			t = ""
-		} else if allowAssign && strings.Contains("+-*/%<>", t) && s.Peek() == '=' && len(lhs_candidate) > 0 {
-			s.Scan()
+		} else if allowAssign && strings.Contains("+-*/%<>", t) && s.sc.Peek() == '=' && len(lhs_candidate) > 0 {
+			s.ScanToken('=')
 			lhs = lhs_candidate
 			if expressionType == "string" && t == "+" {
 				t = ""
@@ -619,13 +614,13 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 		tokens++
 		lastTok = tok
 		if !s.skipNextScan {
-			l = s.Line
+			l = s.sc.Line
 		}
 	}
 	if typeHint == "" {
 		typeHint = expressionType
 	}
-	s.skipNextScan = s.skipNextScan || s.Line != l
+	s.skipNextScan = s.skipNextScan || s.sc.Line != l
 	e := &shExpression{expr: strings.TrimSpace(expr), retTypes: []Type{typeHint}, declare: declare, lhs: lhs, values: values}
 	if lastExpr != nil && (expr == lastExpr.expr || expr == lastExpr.AsValue()) {
 		lastExpr.lhs = e.lhs
@@ -809,7 +804,7 @@ func (s *state) procFunc() {
 	var args []string
 	var argTypes []Type
 	tok := s.PeekToken()
-	name := s.TokenText()
+	name := s.sc.TokenText()
 	if tok == '(' {
 		args, argTypes = s.readFuncArgs(nil, nil)
 		name = s.ScanToken(scanner.Ident)
@@ -891,7 +886,7 @@ func (s *state) procIf() {
 
 func (s *state) procElse() {
 	s.bufLine = "" // cancel fi
-	if s.Scan() == scanner.Ident && s.TokenText() == "if" {
+	if s.Scan() == scanner.Ident && s.sc.TokenText() == "if" {
 		s.Writeln("elif [ " + s.readExpression("bool", "{", false).AsValue() + " -ne 0 ]; then :")
 	} else {
 		s.Writeln("else")
@@ -900,7 +895,16 @@ func (s *state) procElse() {
 }
 
 func (s *state) compile(endDepth int) {
-	for tok := s.ScanWC(); tok != scanner.EOF; tok = s.ScanWC() {
+	for {
+		tok := s.Scan()
+		for _, comment := range s.pendingComments {
+			indent := strings.Repeat("  ", len(s.cl))
+			s.Writeln("# " + strings.ReplaceAll(strings.Trim(comment, "/* "), "\n", "\n"+indent+"# "))
+		}
+		s.pendingComments = nil
+		if tok == scanner.EOF {
+			break
+		}
 		if tok == '}' && len(s.cl) > 0 {
 			s.EndBlock()
 			if len(s.cl) == endDepth {
@@ -908,12 +912,8 @@ func (s *state) compile(endDepth int) {
 			}
 		} else if tok == '{' {
 			s.cl = append(s.cl, "")
-		} else if tok == scanner.Comment {
-			for _, c := range strings.Split(strings.Trim(s.TokenText(), "/* "), "\n") {
-				s.Writeln("# " + c)
-			}
 		} else if tok == scanner.Ident {
-			t := s.TokenText()
+			t := s.sc.TokenText()
 			switch {
 			case t == "package" && len(s.cl) == 0:
 				s.packageName = s.ScanToken(scanner.Ident)
@@ -927,7 +927,7 @@ func (s *state) compile(endDepth int) {
 			case t == "var", t == "const":
 				s.procVar(nil)
 			case len(s.cl) == 0:
-				fmt.Fprintf(os.Stderr, "Unknown token %s: %s\n", s.Position, s.TokenText())
+				fmt.Fprintf(os.Stderr, "Unknown token %s: %s\n", s.sc.Position, s.sc.TokenText())
 			case t == "for":
 				s.procFor()
 			case t == "if":
@@ -955,7 +955,7 @@ func (s *state) compile(endDepth int) {
 			s.skipNextScan = true
 			s.writeExpr(s.readExpression("", "", true), "")
 		} else {
-			fmt.Fprintf(os.Stderr, "Unknown token %s: %s\n", s.Position, s.TokenText())
+			fmt.Fprintf(os.Stderr, "Unknown token %s: %s\n", s.sc.Position, s.sc.TokenText())
 		}
 	}
 	s.FlushLine()
@@ -965,8 +965,9 @@ func (s *state) Compile(r io.Reader, srcName string) error {
 	if err := s.loadRuntimeDefinitions(); err != nil {
 		return err
 	}
-	s.Init(r)
-	s.Filename = srcName
+	s.sc.Init(r)
+	s.sc.Filename = srcName
+	s.sc.Mode &^= scanner.SkipComments
 	s.imports = map[string]string{}
 	s.compile(-1)
 	return nil

@@ -167,7 +167,7 @@ func Test_readType(t *testing.T) {
 	}
 	for _, f := range fixture {
 		s := newState()
-		s.Init(strings.NewReader(f.src))
+		s.sc.Init(strings.NewReader(f.src))
 		if typ := s.readType(false); typ != f.t {
 			t.Errorf("readType: %v != %v", f.t, typ)
 		}
@@ -205,7 +205,7 @@ func Test_readExpression(t *testing.T) {
 		s.funcs["f"] = shExpression{expr: "f", argTypes: []Type{"int", "string"}, retTypes: []Type{"int"}}
 		s.vars["x"] = TypedName{"x", "int"}
 		s.vars["s"] = TypedName{"s", "string"}
-		s.Init(strings.NewReader(f.src))
+		s.sc.Init(strings.NewReader(f.src))
 		e := s.readExpression("", ";", false)
 		if e.expr != f.t.expr || e.typ != f.t.typ {
 			t.Errorf("readExpression: %v != %v", f.t, e)

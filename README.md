@@ -9,11 +9,10 @@ Goでコンパイルしたバイナリを実行するのが困難な環境のた
 Supported:
 
 - Types: `int`, `string`, `float32/64`, `[]int`, `[]string`, `struct`
-- Go keywords: func, if, else, for, break, continue, const, var, struct, append, len, go
+- Go keywords: func, if, else, for, break, continue, const, var, struct, map, append, len, go
 
 TODO:
 
-- jq, curl support
 - Convert compiler/compiler.go to goto.sh
 
 # Usage
@@ -144,6 +143,11 @@ main "${@}"
 - [math.Cos](https://pkg.go.dev/math#Cos)
 - [math.Atan](https://pkg.go.dev/math#Atan)
 
+### 追加パッケージ
+
+- [`shell/curl`](shell/curl/curl.go): `curl.Get`, `curl.Post`, `curl.Download` など。例は [curl_get.go](examples/curl_get.go)、[curl_post.go](examples/curl_post.go)、[curl_download.go](examples/curl_download.go) を参照してください。
+- [`shell/jqjson`](shell/jqjson/jqjson.go): `jqjson.Filter`, `jqjson.Type`, `jqjson.Get`, `jqjson.Build`, `jqjson.AppendString`, `jqjson.Append`。例は [jqjson.go](examples/jqjson.go) を参照してください。
+
 Constatns:
 
 - os.Stdin
@@ -179,7 +183,7 @@ func main() {
 
 Goの文法をすべてサポートしているわけではありません。以下のキーワードは未サポートです。
 
-- map, interface, chan, make, new, defer, switch, case, select...
+- interface, chan, make, new, defer, switch, case, select...
 
 また、サポートされていても制限がある場合や挙動が異なる場合があります。
 
@@ -187,7 +191,7 @@ Goの文法をすべてサポートしているわけではありません。以
 
 - 利用可能な型は、`int`, `string`, `float32/64` とそれらの struct や slice です
 - floatの演算には `bc` コマンドが使われます
-- ポインタは Bash 4.3 以降でのみ部分的にサポートされています
+- ポインタ、mapは Bash 4.3 以降でのみ部分的にサポートされています
 
 ### struct
 

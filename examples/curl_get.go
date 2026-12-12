@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/binzume/gotosh/curl"
+	"github.com/binzume/gotosh/shell/curl"
 )
 
 func main() {

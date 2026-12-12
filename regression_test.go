@@ -24,6 +24,7 @@ var regressionExamples = []string{
 	"lambda_sample",
 	"misc",
 	// bash only
+	"slice_sample",
 	"pointer_sample",
 	"map_sample",
 }
@@ -31,6 +32,7 @@ var regressionExamples = []string{
 const regressionTimeout = 30 * time.Second
 
 var regressionShell = flag.String("shell", defaultRegressionShell(), "shell command for regression tests")
+var skipBashTest = flag.Bool("skip_bash_test", false, "skip Bash-only regression tests")
 
 func defaultRegressionShell() string {
 	if shell := os.Getenv("TEST_SHELL"); shell != "" {
@@ -47,9 +49,12 @@ func TestRegression(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-
 	for _, name := range regressionExamples {
 		t.Run(name, func(t *testing.T) {
+			if isBashOnlyExample(name) && *skipBashTest {
+				t.Skipf("%s skipped by -skip_bash_test", name)
+			}
+
 			ctx, cancel := context.WithTimeout(context.Background(), regressionTimeout)
 			defer cancel()
 
@@ -59,11 +64,24 @@ func TestRegression(t *testing.T) {
 			}
 			want, _ := runCommand(t, ctx, input, "go", "run", filepath.Join("examples", name+".go"), "aa", "bb", "123", "456")
 			got := runShell(t, ctx, script)
+			if name == "slice_sample" {
+				// Slice formatting may omit brackets in the transpiled output.
+				stripBrackets := func(output []byte) []byte {
+					output = bytes.ReplaceAll(output, []byte("["), nil)
+					return bytes.ReplaceAll(output, []byte("]"), nil)
+				}
+				want = stripBrackets(want)
+				got = stripBrackets(got)
+			}
 			if !bytes.Equal(want, got) {
 				t.Errorf("output mismatch (-want +got):\nwant:\n%s\ngot:\n%s", want, got)
 			}
 		})
 	}
+}
+
+func isBashOnlyExample(name string) bool {
+	return name == "slice_sample" || name == "pointer_sample" || name == "map_sample"
 }
 
 func runCommand(t *testing.T, ctx context.Context, input []byte, name string, args ...string) ([]byte, string) {

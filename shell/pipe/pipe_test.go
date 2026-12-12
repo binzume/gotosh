@@ -1,4 +1,4 @@
-package shell
+package pipe
 
 import (
 	"bufio"
@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/binzume/gotosh/shell"
 )
 
 func TestExecPipe(t *testing.T) {
@@ -22,11 +24,11 @@ func TestExecPipe(t *testing.T) {
 	})
 
 	status := ExecPipe(
-		Bind(func(_ *os.File, out *os.File, _ ...string) StatusCode {
+		Bind(func(_ *os.File, out *os.File, _ ...string) shell.StatusCode {
 			_, _ = out.WriteString("hello\n")
 			return 0
 		}),
-		Bind(func(in, out *os.File, _ ...string) StatusCode {
+		Bind(func(in, out *os.File, _ ...string) shell.StatusCode {
 			scanner := bufio.NewScanner(in)
 			for scanner.Scan() {
 				_, _ = out.WriteString(strings.ToUpper(scanner.Text()) + "!\n")

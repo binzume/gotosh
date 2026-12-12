@@ -1,3 +1,4 @@
+// This example exercises pipe.ExecPipe and pipe.ExecPipeOutput.
 package main
 
 import (
@@ -6,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/binzume/gotosh/shell"
+	"github.com/binzume/gotosh/shell/pipe"
 )
 
 func produce(_ *os.File, out *os.File, _ ...string) shell.StatusCode {
@@ -17,8 +19,8 @@ func produce(_ *os.File, out *os.File, _ ...string) shell.StatusCode {
 
 func upper(in, out *os.File, _ ...string) shell.StatusCode {
 	for {
-		line, status := shell.ReadLine(in)
-		if status != 0 {
+		line, statusCode := shell.ReadLine(in)
+		if statusCode != 0 {
 			return 0
 		}
 		fmt.Fprintln(out, strings.ToUpper(line))
@@ -26,8 +28,14 @@ func upper(in, out *os.File, _ ...string) shell.StatusCode {
 }
 
 func main() {
-	shell.ExecPipe(
-		shell.Bind(produce),
-		shell.Bind(upper),
+	pipe.ExecPipe(
+		produce,
+		upper,
 	)
+
+	output, status := pipe.ExecPipeOutput(produce, upper)
+	if status != 0 {
+		return
+	}
+	fmt.Println(output)
 }

@@ -26,6 +26,7 @@ type runtimeDefinition struct {
 }
 
 type runtimePackageDefinition struct {
+	Types map[Type]Type               `json:"types,omitempty"`
 	Funcs map[string]runtimeDefinition `json:"funcs"`
 }
 
@@ -33,7 +34,7 @@ type runtimePackageMetadata struct {
 	FloatExpressionKind string `json:"float_expression_kind"`
 }
 
-func loadRuntimeFS(runtimeFS fs.FS, source string, floatExpressionKind string, defs map[string]runtimeDefinition) error {
+func loadRuntimeFS(runtimeFS fs.FS, source string, floatExpressionKind string, defs map[string]runtimeDefinition, types map[Type]Type) error {
 	entries, err := fs.ReadDir(runtimeFS, ".")
 	if err != nil {
 		return err
@@ -62,6 +63,9 @@ func loadRuntimeFS(runtimeFS fs.FS, source string, floatExpressionKind string, d
 		}
 		if packageDef.Funcs == nil {
 			return fmt.Errorf("runtime %s: missing funcs object", filepath.Join(source, jsonPath))
+		}
+		for typ, resolved := range packageDef.Types {
+			types[typ] = resolved
 		}
 		funcNames := make([]string, 0, len(packageDef.Funcs))
 		for funcName := range packageDef.Funcs {
@@ -103,12 +107,12 @@ func (s *state) loadRuntimeDefinitions() error {
 		return err
 	}
 	defs := map[string]runtimeDefinition{}
-	if err := loadRuntimeFS(runtimeFS, "embedded runtime", s.floatExpressionKind, defs); err != nil {
+	if err := loadRuntimeFS(runtimeFS, "embedded runtime", s.floatExpressionKind, defs, s.types); err != nil {
 		return err
 	}
 	if dirs := os.Getenv("GOTOSH_RUNTIME_DIR"); dirs != "" {
 		for _, dir := range filepath.SplitList(dirs) {
-			if err := loadRuntimeFS(os.DirFS(dir), dir, s.floatExpressionKind, defs); err != nil {
+			if err := loadRuntimeFS(os.DirFS(dir), dir, s.floatExpressionKind, defs, s.types); err != nil {
 				return err
 			}
 		}

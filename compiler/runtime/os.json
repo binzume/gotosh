@@ -1,4 +1,7 @@
 {
+  "types": {
+    "*os.File": "int"
+  },
   "funcs": {
     "Exit": {
       "expr": "exit"
