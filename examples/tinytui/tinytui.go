@@ -11,6 +11,12 @@ import (
 
 const Space = " "
 const Fill = "█"
+
+// UpperHalf is a block filling the upper half of a terminal cell.
+const UpperHalf = "▀"
+
+// LowerHalf is a block filling the lower half of a terminal cell.
+const LowerHalf = "▄"
 const LineH = "─"
 const LineV = "│"
 const LineC = "┼"
@@ -40,23 +46,6 @@ const Cyan = 6
 const White = 7
 const Default = 9
 
-func GOTOSH_FUNC_strings_Index(s, f string) int {
-	i := 0
-	_ = shell.Do(`_tmp=${s#*$f}; i=$((${#s}-${#_tmp}-${#f}))`)
-	if i < 0 {
-		return -1
-	}
-	return i
-}
-
-func GOTOSH_FUNC_strings_Repeat(s string, n int) string {
-	ret := ""
-	for i := 0; i < n; i++ {
-		ret += s
-	}
-	return ret
-}
-
 func ConsoleSize() (int, int) {
 	sz, _ := shell.Exec("stty", "size")
 	if p := strings.Index(sz, " "); p > 0 {
@@ -85,6 +74,28 @@ func SetColor24(r, g, b int) {
 
 func SetBgColor24(r, g, b int) {
 	fmt.Printf("\x1b[48;2;%d;%d;%dm", r, g, b)
+}
+
+// PrintHalfBlock displays one character cell using separate upper and lower
+// colors. Equal colors use a background-colored space for console compatibility.
+// It leaves the selected colors active; call ResetColor when finished.
+func PrintHalfBlock(topColor, bottomColor int) {
+	if topColor == bottomColor {
+		SetBgColor(topColor)
+		fmt.Print(Space)
+		return
+	}
+	if topColor == Default {
+		SetColor(bottomColor)
+		SetBgColor(Default)
+		fmt.Print("\x1b[7m")
+		fmt.Print(UpperHalf)
+		fmt.Print("\x1b[27m")
+	} else {
+		SetColor(topColor)
+		SetBgColor(bottomColor)
+		fmt.Print(UpperHalf)
+	}
 }
 
 func ResetColor() {
