@@ -1,4 +1,7 @@
 {
+  "types": {
+    "shell.StatusCode": "StatusCode"
+  },
   "funcs": {
     "IsShellScript": {
       "expr": "1",
@@ -17,6 +20,17 @@
     },
     "Sleep": {
       "expr": "sleep"
+    },
+    "Do": {
+      "arg_types": ["string"],
+      "expr": "{0Q}",
+      "ret_types": ["StatusCode"],
+      "result": "vars"
+    },
+    "Files": {
+      "arg_types": ["string"],
+      "expr": "{0Q}",
+      "ret_types": ["[]string"]
     },
     "Read": {
       "expr": "IFS= read -r -s {0R}",

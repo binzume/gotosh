@@ -26,12 +26,32 @@ type runtimeDefinition struct {
 }
 
 type runtimePackageDefinition struct {
-	Types map[Type]Type               `json:"types,omitempty"`
+	Types map[Type]Type                `json:"types,omitempty"`
 	Funcs map[string]runtimeDefinition `json:"funcs"`
 }
 
 type runtimePackageMetadata struct {
 	FloatExpressionKind string `json:"float_expression_kind"`
+}
+
+// Runtime expression templates support {n} for an argument value, {nQ} for
+// its value with surrounding quotes removed, {*n} for its shell variable
+// name, and {nF} for its raw float expression. {nR} refers to the nth return
+// variable (currently {0R} and {1R}).
+func applyRuntimeTemplate(expr string, args []*shExpression, floatExpressionKind string) string {
+	expr = strings.ReplaceAll(expr, "{0R}", RET_PREFIX+"0")
+	expr = strings.ReplaceAll(expr, "{1R}", RET_PREFIX+"1")
+	for i, a := range args {
+		value := a.AsValue()
+		expr = strings.ReplaceAll(expr, fmt.Sprintf("{%dQ}", i), trimQuote(value))
+		expr = strings.ReplaceAll(expr, fmt.Sprintf("{%d}", i), value)
+		expr = strings.ReplaceAll(expr, fmt.Sprintf("{*%d}", i), varName(value))
+		if a.typ == floatExpressionKind {
+			value = a.expr
+		}
+		expr = strings.ReplaceAll(expr, fmt.Sprintf("{%dF}", i), value)
+	}
+	return expr
 }
 
 func loadRuntimeFS(runtimeFS fs.FS, source string, floatExpressionKind string, defs map[string]runtimeDefinition, types map[Type]Type) error {
@@ -123,9 +143,12 @@ func (s *state) loadRuntimeDefinitions() error {
 		if expr == "" {
 			expr = "GOTOSH_RT_" + strings.ReplaceAll(name, ".", "__")
 		}
-		// Expression templates use declared arguments; variable results also need
-		// template substitution to assign their return values without input args.
-		template := def.Expr != "" && (len(def.ArgTypes) > 0 || def.Result == "vars")
+		var applyExpressions func(*shExpression, []*shExpression)
+		if def.Expr != "" && (len(def.ArgTypes) > 0 || def.Result == "vars") {
+			applyExpressions = func(e *shExpression, args []*shExpression) {
+				e.expr = applyRuntimeTemplate(expr, args, s.floatExpressionKind)
+			}
+		}
 		stdout := def.Expr == "" || def.Result == "stdout"
 		primaryIdx := 0
 		if def.Result == "vars" {
@@ -133,13 +156,13 @@ func (s *state) loadRuntimeDefinitions() error {
 			primaryIdx = -1
 		}
 		s.funcs[name] = shExpression{
-			expr:       expr,
-			typ:        def.Typ,
-			argTypes:   def.ArgTypes,
-			retTypes:   def.RetTypes,
-			primaryIdx: primaryIdx,
-			stdout:     stdout,
-			template:   template,
+			expr:             expr,
+			typ:              def.Typ,
+			argTypes:         def.ArgTypes,
+			retTypes:         def.RetTypes,
+			primaryIdx:       primaryIdx,
+			stdout:           stdout,
+			applyExpressions: applyExpressions,
 		}
 	}
 	return nil

@@ -34,6 +34,15 @@
       "expr": "pwd",
       "result": "stdout"
     },
+    "Getenv": {
+      "arg_types": ["string"],
+      "expr": "\"${{0Q}}\"",
+      "ret_types": ["string"]
+    },
+    "Setenv": {
+      "arg_types": ["string", "string"],
+      "expr": "export {0Q}={1}"
+    },
     "Chdir": {
       "ret_types": [
         "StatusCode"

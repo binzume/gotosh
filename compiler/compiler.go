@@ -76,7 +76,6 @@ type shExpression struct {
 	values           []string // for array, slice, struct
 	applyValues      func(f *shExpression, args []string)
 	applyExpressions func(f *shExpression, args []*shExpression)
-	template         bool
 	funcUsed         bool
 }
 
@@ -147,7 +146,7 @@ func newState() *state {
 	var s state
 	s.w = os.Stdout
 	s.vars = map[string]TypedName{}
-	s.types = map[Type]Type{"*exec.Cmd": "string", "bool": "int"}
+	s.types = map[Type]Type{"bool": "int", "byte": "int", "float32": "", "float64": "", "string": ""}
 	s.floatExpressionKind = FloatExpressionKind
 	InitBuiltInFuncs(&s)
 	return &s
@@ -257,12 +256,10 @@ func (s *state) readFuncArgs(args []string, types []Type) ([]string, []Type) {
 				types = append(types, s.readType(false)) // type or variable
 			}
 		} else {
-			tt := types[len(args):]
-			types = types[:len(args)]
 			t := s.readType(true)
-			for _, n := range tt {
-				args = append(args, string(n))
-				types = append(types, t)
+			for i := len(args); i < len(types); i++ {
+				args = append(args, string(types[i]))
+				types[i] = t
 			}
 		}
 	}
@@ -278,6 +275,21 @@ func joinTypes(types []Type) string {
 		t += string(tt) + ", "
 	}
 	return strings.TrimSuffix(t, ", ")
+}
+
+func (s *state) readReturnTypes(sameLine bool) []Type {
+	line := s.sc.Position.Line
+	if s.PeekToken() == '(' {
+		_, retTypes := s.readFuncArgs(nil, nil)
+		return retTypes
+	}
+	if sameLine && s.sc.Position.Line != line {
+		return nil
+	}
+	if t := s.readType(false); t != "" {
+		return []Type{t}
+	}
+	return nil
 }
 
 func funcType(args, ret []Type) Type {
@@ -304,16 +316,7 @@ func (s *state) readType(scaned bool) Type {
 			t += string(s.readType(false))
 		} else if t == "func" {
 			_, argTypes := s.readFuncArgs(nil, nil)
-			line := s.sc.Position.Line
-			var retTypes []Type
-			if s.PeekToken() == '(' {
-				_, retTypes = s.readFuncArgs(nil, nil)
-			} else if s.sc.Position.Line == line {
-				if typ := s.readType(false); typ != "" {
-					retTypes = []Type{typ}
-				}
-			}
-			return funcType(argTypes, retTypes)
+			return funcType(argTypes, s.readReturnTypes(true))
 		} else if t == "struct" {
 			s.ScanToken('{')
 			n := 0
@@ -373,8 +376,8 @@ func (s *state) fields(t Type, name string) []TypedName {
 }
 
 func (s *state) resolveType(t Type) Type {
-	for s.types[t] != "" {
-		t = s.types[t]
+	for next := s.types[t]; next != "" && next != t; next = s.types[t] {
+		t = next
 	}
 	return t
 }
@@ -412,8 +415,9 @@ func (s *state) readFuncCall(name string, invoke bool) *shExpression {
 			return &shExpression{expr: expr, retTypes: []Type{funcType(f.argTypes, f.retTypes)}}
 		}
 		expr = f.expr
-	} else {
-		f.retTypes = []Type{""}
+	} else if _, ok := s.types[Type(name)]; ok && len(args) == 1 {
+		args[0].retTypes = []Type{Type(strings.TrimPrefix(name, "shell."))}
+		return args[0]
 	}
 	e := &shExpression{expr: expr, typ: f.typ, retTypes: f.retTypes, primaryIdx: f.primaryIdx, stdout: f.stdout}
 
@@ -429,7 +433,7 @@ func (s *state) readFuncCall(name string, invoke bool) *shExpression {
 				values = append(values, "\""+varName(e.expr)+"\"")
 			} else if i == e.primaryIdx || i == 0 {
 				values = append(values, e.Values()...)
-			} else if e.primaryIdx != i {
+			} else {
 				values = append(values, `"`+varValue(e.RetVarName(i))+`"`) // FIXME
 			}
 		}
@@ -437,18 +441,6 @@ func (s *state) readFuncCall(name string, invoke bool) *shExpression {
 
 	if f.applyValues != nil {
 		f.applyValues(e, values)
-	} else if f.template {
-		e.expr = strings.ReplaceAll(e.expr, "{0R}", RET_PREFIX+"0")
-		e.expr = strings.ReplaceAll(e.expr, "{1R}", RET_PREFIX+"1")
-		for i, a := range args {
-			value := a.AsValue()
-			e.expr = strings.ReplaceAll(e.expr, fmt.Sprintf("{%d}", i), value)
-			e.expr = strings.ReplaceAll(e.expr, fmt.Sprintf("{*%d}", i), varName(value))
-			if a.typ == s.floatExpressionKind {
-				value = a.expr
-			}
-			e.expr = strings.ReplaceAll(e.expr, fmt.Sprintf("{%dF}", i), value)
-		}
 	} else if len(values) > 0 {
 		e.expr = strings.TrimSpace(e.expr + " " + strings.Join(values, " "))
 	}
@@ -467,15 +459,13 @@ func (s *state) readValues() (values []string) {
 }
 
 func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) *shExpression {
-	expr := ""
-	l := s.sc.Line
-	tokens := 0
-	declare := false
+	var expr, lastVar string
 	var lastExpr *shExpression
-	var lastVar string
-	var expressionType Type = "int"
-	var lhs, lhs_candidate, values []string
+	var lhs, lhsCandidate, values []string
 	var lastTok rune
+	var declare bool
+	l, tokens := s.sc.Line, 0
+	expressionType := Type("int")
 	for tok := s.Scan(); tok != scanner.EOF && (endToks != "" || strings.ContainsRune(".=*/%,:", lastTok) || s.sc.Line == l); tok = s.Scan() {
 		t := s.sc.TokenText()
 		l = s.sc.Line
@@ -528,7 +518,8 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 				t += "." + s.sc.TokenText()
 			}
 			s.skipNextScan = true
-			if s.vars[t].Type == "" && (s.vars[s.packageName+"."+t].Type != "" || s.types[Type(s.packageName+"."+t)] != "") {
+			_, isPackageType := s.types[Type(s.packageName+"."+t)]
+			if s.vars[t].Type == "" && (s.vars[s.packageName+"."+t].Type != "" || isPackageType) {
 				t = s.packageName + "." + t
 			}
 			if vt, ok := s.vars[t]; ok {
@@ -537,8 +528,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 					expressionType = Type(strings.TrimPrefix(string(expressionType), "*"))
 				}
 			}
-			ot := t
-			lt := t
+			ot, lt := t, t
 			t = varName(t)
 			if s.IsType(s.vars[ot].Type, TYPE_ARRAY) {
 				t += "[@]"
@@ -561,11 +551,9 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 				lt = strings.TrimSuffix(t, ":-")
 			}
 
-			if _, ok := s.types[Type(ot)]; ok {
-				if tok := s.PeekToken(); tok == '{' || tok == '(' {
-					values = s.readValues()
-					typeHint = Type(ot)
-				}
+			if _, ok := s.types[Type(ot)]; ok && s.PeekToken() == '{' {
+				values = s.readValues()
+				typeHint = Type(ot)
 				t = ""
 			} else if _, ok := s.vars[ot]; !ok || s.lastToken == '(' {
 				lastExpr = s.readFuncCall(ot, s.lastToken == '(')
@@ -587,7 +575,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 				expressionType = Type("*" + string(expressionType))
 			}
 			if allowAssign && lhs == nil {
-				lhs_candidate = append(lhs_candidate, lt)
+				lhsCandidate = append(lhsCandidate, lt)
 			}
 		} else if strings.Contains("=!<>", t) && s.sc.Peek() == '=' && lastTok != '<' && lastTok != '>' {
 			s.ScanToken('=')
@@ -596,9 +584,9 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 		} else if tok == ':' && s.sc.Peek() == '=' {
 			declare = true
 			t = ""
-		} else if allowAssign && strings.Contains("+-*/%<>", t) && s.sc.Peek() == '=' && len(lhs_candidate) > 0 {
+		} else if allowAssign && strings.Contains("+-*/%<>", t) && s.sc.Peek() == '=' && len(lhsCandidate) > 0 {
 			s.ScanToken('=')
-			lhs = lhs_candidate
+			lhs = lhsCandidate
 			if expressionType == "string" && t == "+" {
 				t = ""
 			} else if expressionType != "float32" && expressionType != "float64" {
@@ -606,10 +594,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 				t += "="
 			}
 		} else if allowAssign && tok == '=' {
-			lhs = lhs_candidate
-			t = ""
-			expr = ""
-			tokens = -1
+			lhs, t, expr, tokens = lhsCandidate, "", "", -1
 		} else if tok == '.' || tok == '+' && expressionType == "string" || tok == '=' && expr == "" {
 			t = "" // skip
 		}
@@ -626,8 +611,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 	s.skipNextScan = s.skipNextScan || s.sc.Line != l
 	e := &shExpression{expr: strings.TrimSpace(expr), retTypes: []Type{typeHint}, declare: declare, lhs: lhs, values: values}
 	if lastExpr != nil && (expr == lastExpr.expr || expr == lastExpr.AsValue()) {
-		lastExpr.lhs = e.lhs
-		lastExpr.declare = e.declare
+		lastExpr.lhs, lastExpr.declare = e.lhs, e.declare
 		return lastExpr
 	} else if lastVar != "" && expr == lastVar && !s.IsType(typeHint, TYPE_MAP) {
 		if s.IsType(typeHint, TYPE_PTR) {
@@ -727,7 +711,7 @@ func (s *state) procVar(names []string) {
 
 func (s *state) procReturn() {
 	f := s.funcs[s.funcName]
-	var status *shExpression
+	returnValue := ""
 	for i, t := range f.retTypes {
 		e := s.readExpression("", "", false)
 		values := e.Values()
@@ -735,7 +719,7 @@ func (s *state) procReturn() {
 			s.Writeln(e.expr + "; return $?")
 			return
 		} else if t == "StatusCode" {
-			status = e
+			returnValue = " " + e.AsValue()
 		} else if i == f.primaryIdx {
 			s.WriteString("echo " + strings.Join(values, " ") + "; ")
 		} else if fields := s.fields(t, f.RetVarName(i)); len(values) >= len(fields) {
@@ -747,11 +731,7 @@ func (s *state) procReturn() {
 			break
 		}
 	}
-	if status != nil {
-		s.Writeln("return " + status.AsValue())
-	} else {
-		s.Writeln("return")
-	}
+	s.Writeln("return" + returnValue)
 }
 
 func (s *state) compileFunc(name, shname string, args []string, argTypes []Type) shExpression {
@@ -764,11 +744,7 @@ func (s *state) compileFunc(name, shname string, args []string, argTypes []Type)
 	}
 
 	f := shExpression{expr: shname, primaryIdx: -1, argTypes: argTypes}
-	if s.PeekToken() == '(' {
-		_, f.retTypes = s.readFuncArgs(nil, nil)
-	} else if typ := s.readType(false); typ != "" {
-		f.retTypes = []Type{typ}
-	}
+	f.retTypes = s.readReturnTypes(false)
 	if len(f.retTypes) == 1 || len(f.retTypes) == 2 && (f.retTypes[0] == "StatusCode" || f.retTypes[1] == "StatusCode") {
 		for i, t := range f.retTypes {
 			if _, ok := specialReturnTypes[t]; !ok && len(s.fields(t, "")) == 1 && !s.IsType(t, TYPE_PTR) {

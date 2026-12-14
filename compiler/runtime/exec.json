@@ -1,4 +1,7 @@
 {
+  "types": {
+    "*exec.Cmd": "string"
+  },
   "funcs": {
     "Command": {
       "ret_types": [

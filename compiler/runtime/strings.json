@@ -1,5 +1,11 @@
 {
   "funcs": {
+    "Split": {
+      "arg_types": ["string", "string"],
+      "expr": "IFS={1} _tmp0=({0Q}) ;echo \"${_tmp0[@]}\"",
+      "ret_types": ["[]string"],
+      "result": "stdout"
+    },
     "Contains": {
       "arg_types": [
         "string",

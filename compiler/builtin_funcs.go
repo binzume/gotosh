@@ -36,8 +36,6 @@ var InitBuiltInFuncs = func(s *state) {
 		"pipe.ExecPipe":       {retTypes: []Type{"StatusCode"}, primaryIdx: -1, applyValues: pipeCommand},
 		"pipe.ExecPipeOutput": {retTypes: []Type{"string", "StatusCode"}, stdout: true, applyValues: pipeCommand},
 		"shell.Exec":          {retTypes: []Type{"string", "StatusCode"}, stdout: true},
-		"shell.Do":            {retTypes: []Type{"StatusCode"}, applyValues: func(e *shExpression, arg []string) { e.expr = strings.TrimSpace(trimQuote(arg[0])) }, primaryIdx: -1},
-
 		"shell.SetFloatPrecision": {applyValues: func(e *shExpression, arg []string) {
 			if p, err := strconv.Atoi(arg[0]); err == nil && p >= 0 {
 				asValueFunc["BC_EXPR"] = func(e *shExpression) string {
@@ -47,7 +45,6 @@ var InitBuiltInFuncs = func(s *state) {
 				asValueFunc["BC_EXPR"] = func(e *shExpression) string { return `$(echo "` + e.expr + `" | bc -l)` }
 			}
 		}, retTypes: []Type{"struct{:}"}, primaryIdx: -1},
-		"shell.Files": {applyValues: func(e *shExpression, arg []string) { e.expr = trimQuote(arg[0]) }, retTypes: []Type{"[]string"}},
 		// fmt
 		"fmt.Sprintln": {retTypes: []Type{"string"}, applyValues: func(e *shExpression, arg []string) {
 			e.expr = "$(echo " + strings.Join(arg, " ") + ")$'\\n'"
@@ -56,24 +53,10 @@ var InitBuiltInFuncs = func(s *state) {
 		"fmt.Fprintln": {applyValues: func(e *shExpression, arg []string) { e.expr = "echo " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
 		"fmt.Fprintf":  {applyValues: func(e *shExpression, arg []string) { e.expr = "printf " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
 		// strings
-		"strings.Split": {retTypes: []Type{"[]string"}, stdout: true, applyValues: func(e *shExpression, arg []string) {
-			e.expr = "IFS=" + arg[1] + " _tmp0=(" + trimQuote(arg[0]) + ") ;echo \"${_tmp0[@]}\""
-		}},
 		// os
-		"os.Getenv": {applyValues: func(e *shExpression, arg []string) {
-			e.expr = "\"${" + trimQuote(arg[0]) + "}\""
-		}, retTypes: []Type{"string"}},
-		"os.Setenv": {applyValues: func(e *shExpression, arg []string) {
-			e.expr = "export " + trimQuote(arg[0]) + "=" + arg[1]
-		}},
 		"reflect.TypeOf": {retTypes: []Type{"string"}, applyValues: func(e *shExpression, arg []string) { e.expr = `"` + string(s.vars[varName(arg[0])].Type) + `"` }},
 		// TODO: cast
-		"int":              {expr: "printf '%.0f' {0}", retTypes: []Type{"int"}, stdout: true, template: true},
-		"byte":             {retTypes: []Type{"int"}},
-		"float32":          {retTypes: []Type{"float32"}},
-		"float64":          {retTypes: []Type{"float64"}},
-		"string":           {retTypes: []Type{"string"}},
-		"shell.StatusCode": {retTypes: []Type{"int"}},
+		"int": {expr: "printf '%.0f'", retTypes: []Type{"int"}, stdout: true},
 		// slice
 		"len": {retTypes: []Type{"int"}, applyExpressions: func(e *shExpression, args []*shExpression) {
 			if len(args) > 0 && len(args[0].retTypes) > 0 {
