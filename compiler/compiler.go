@@ -343,6 +343,13 @@ func (s *state) readType(scaned bool) Type {
 		} else if _, ok := s.types[Type(s.packageName+"."+t)]; ok {
 			t = s.packageName + "." + t
 		}
+		if s.PeekToken() == '[' {
+			if next := s.sc.Peek(); next != ']' && (next < '0' || next > '9') {
+				s.ScanToken('[')
+				t += "[" + string(s.readType(false)) + "]"
+				s.ScanToken(']')
+			}
+		}
 	} else if tok == '*' {
 		t = s.sc.TokenText() + string(s.readType(false))
 	} else if tok == '[' {

@@ -19,6 +19,7 @@ func testFunc(x, y int, z string) {
 
 // shellVarargs is a reserved name. It refers directly to the remaining "$@" arguments
 // after fixed arguments, without copying them into a slice.
+// TODO: Support "(args ...shell.Args[int])" style.
 func inspectVariadicArgs(a int, shellVarargs ...int) {
 	fmt.Println(a, len(shellVarargs))
 	for i, v := range shellVarargs {
