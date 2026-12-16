@@ -32,6 +32,10 @@ func varValue(name string) string {
 	return "$" + name
 }
 
+func isVariadicType(t Type) bool {
+	return strings.HasPrefix(string(t), "...")
+}
+
 func escapeShellString(s string) string {
 	if strings.Contains(s, "\\") {
 		return "$'" + strings.ReplaceAll(s[1:len(s)-1], "'", "\\'") + "'"
@@ -43,6 +47,9 @@ type Type string
 
 func (t Type) ElementType() Type {
 	name := string(t)
+	if strings.HasPrefix(name, "...") {
+		return Type(strings.TrimPrefix(name, "..."))
+	}
 	if p := strings.IndexByte(name, ']'); p > 0 &&
 		(strings.HasPrefix(name, TYPE_ARRAY) || strings.HasPrefix(name, TYPE_MAP)) {
 		return Type(name[p+1:])
@@ -441,7 +448,7 @@ func (s *state) readFuncCall(name string, invoke bool) *shExpression {
 
 	if f.applyValues != nil {
 		f.applyValues(e, values)
-	} else if len(values) > 0 {
+	} else {
 		e.expr = strings.TrimSpace(e.expr + " " + strings.Join(values, " "))
 	}
 	return e
@@ -529,11 +536,15 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 				}
 			}
 			ot, lt := t, t
-			t = varName(t)
-			if s.IsType(s.vars[ot].Type, TYPE_ARRAY) {
-				t += "[@]"
+			if isVariadicType(s.vars[ot].Type) {
+				t = `"$@"`
+			} else {
+				t = varName(t)
+				if s.IsType(s.vars[ot].Type, TYPE_ARRAY) {
+					t += "[@]"
+				}
+				lastVar = t
 			}
-			lastVar = t
 			if s.lastToken == '[' {
 				s.ScanToken('[')
 				var idx []*shExpression
@@ -634,22 +645,22 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 	return e
 }
 func (s *state) writeExpr(e *shExpression, typ Type) {
+	local := e.declare && s.funcName != ""
 	statusIndex := -1
 	for i, name := range e.lhs {
 		if name != "_" && e.RetVarName(i) == "?" {
 			statusIndex = i
 		}
 	}
-	writeAssign := func(i int, v, vn string) {
+	writeAssign := func(i int, value, vn string) {
 		if typ != "" {
 			s.setType(e.lhs[i], typ)
 		} else if e.declare && len(e.retTypes) > i {
 			s.setType(e.lhs[i], e.retTypes[i])
 		}
-		local := e.declare && s.funcName != ""
 		for vi, field := range s.fields(s.vars[e.lhs[i]].Type, "") {
 			name := varName(e.lhs[i] + field.Name)
-			if s.IsType(s.vars[e.lhs[i]].Type, TYPE_MAP) && v == "" {
+			if s.IsType(s.vars[e.lhs[i]].Type, TYPE_MAP) && value == "" {
 				s.WriteString("typeset -A ")
 			} else if e.declare && s.IsType(s.vars[e.lhs[i]].Type, TYPE_PTR) ||
 				len(e.retTypes) > i && s.IsType(e.retTypes[i], TYPE_PTR) ||
@@ -658,22 +669,20 @@ func (s *state) writeExpr(e *shExpression, typ Type) {
 			} else if local {
 				s.WriteString("local ")
 			}
-			if vn != "" && len(e.retTypes) > i {
-				s.Writeln(name + "=\"$" + varName(vn+field.Name) + "\"")
-			} else if local || v != "" || len(e.values) > vi {
-				tv := v
-				if s.IsType(field.Type, TYPE_ARRAY) || (s.IsType(field.Type, TYPE_MAP) && e.values != nil) {
-					tv = "(" + strings.Join(e.Values(), " ") + ")"
-				} else if len(e.values) > vi {
-					tv = e.values[vi]
-				} else if tv == "" && field.Type == "int" {
-					tv = "0"
-				}
-				if local && statusIndex >= 0 {
-					s.Writeln(name + "=") // to avoid 'local' modify status code
-				}
-				s.Writeln(name + "=" + tv)
+			if value != "" && local && statusIndex >= 0 {
+				s.Writeln(name + "=") // to avoid 'local' modify status code
 			}
+			tv := value
+			if vn != "" {
+				tv = "\"$" + varName(vn+field.Name) + "\""
+			} else if value == "" && field.Type == "int" {
+				tv = "0"
+			} else if s.IsType(field.Type, TYPE_ARRAY) || (s.IsType(field.Type, TYPE_MAP) && e.values != nil) {
+				tv = "(" + strings.Join(e.Values(), " ") + ")" // slice/map
+			} else if len(e.values) > vi {
+				tv = e.values[vi] // struct
+			}
+			s.Writeln(name + "=" + tv)
 		}
 	}
 	if v := e.AsValue(); e.primaryIdx >= 0 && len(e.lhs) > e.primaryIdx {
@@ -739,7 +748,9 @@ func (s *state) compileFunc(name, shname string, args []string, argTypes []Type)
 	previousVars := maps.Clone(s.vars)
 	s.funcName = name
 	for i, n := range args {
-		argTypes[i] = Type(strings.Replace(string(argTypes[i]), "...", "[]", 1))
+		if n != "shellVarargs" || !isVariadicType(argTypes[i]) {
+			argTypes[i] = Type(strings.Replace(string(argTypes[i]), "...", "[]", 1))
+		}
 		s.setType(n, argTypes[i])
 	}
 
@@ -757,6 +768,9 @@ func (s *state) compileFunc(name, shname string, args []string, argTypes []Type)
 	s.Writeln(f.expr + "() {")
 	s.cl = append(s.cl, "}")
 	for i, arg := range args {
+		if isVariadicType(argTypes[i]) {
+			continue
+		}
 		if s.IsType(argTypes[i], TYPE_PTR) || s.IsType(argTypes[i], TYPE_MAP) {
 			for _, field := range s.fields(Type(strings.TrimPrefix(string(argTypes[i]), "*")), "") {
 				s.Writeln("[ \"$1\" != '" + arg + "' ] && typeset -n " + arg + varName(field.Name) + "=\"$1\"" + varName(field.Name))

@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// TODO: export types to modify from outside
 var InitBuiltInFuncs = func(s *state) {
 	pipeCommand := func(e *shExpression, arg []string) {
 		commands := make([]string, 0, len(arg))
@@ -49,18 +48,18 @@ var InitBuiltInFuncs = func(s *state) {
 		"fmt.Sprintln": {retTypes: []Type{"string"}, applyValues: func(e *shExpression, arg []string) {
 			e.expr = "$(echo " + strings.Join(arg, " ") + ")$'\\n'"
 		}},
-		"fmt.Fprint":   {applyValues: func(e *shExpression, arg []string) { e.expr = "echo -n " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
-		"fmt.Fprintln": {applyValues: func(e *shExpression, arg []string) { e.expr = "echo " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
-		"fmt.Fprintf":  {applyValues: func(e *shExpression, arg []string) { e.expr = "printf " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
-		// strings
-		// os
+		"fmt.Fprint":     {applyValues: func(e *shExpression, arg []string) { e.expr = "echo -n " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
+		"fmt.Fprintln":   {applyValues: func(e *shExpression, arg []string) { e.expr = "echo " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
+		"fmt.Fprintf":    {applyValues: func(e *shExpression, arg []string) { e.expr = "printf " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
 		"reflect.TypeOf": {retTypes: []Type{"string"}, applyValues: func(e *shExpression, arg []string) { e.expr = `"` + string(s.vars[varName(arg[0])].Type) + `"` }},
-		// TODO: cast
+		// cast
 		"int": {expr: "printf '%.0f'", retTypes: []Type{"int"}, stdout: true},
 		// slice
 		"len": {retTypes: []Type{"int"}, applyExpressions: func(e *shExpression, args []*shExpression) {
 			if len(args) > 0 && len(args[0].retTypes) > 0 {
-				if args[0].expr == "" && s.IsType(args[0].retTypes[0], TYPE_MAP) {
+				if isVariadicType(args[0].retTypes[0]) {
+					e.expr = "$#"
+				} else if args[0].expr == "" && s.IsType(args[0].retTypes[0], TYPE_MAP) {
 					e.expr = fmt.Sprint(len(args[0].values) / 2)
 				} else if args[0].expr == "" && s.IsType(args[0].retTypes[0], TYPE_ARRAY) {
 					e.expr = fmt.Sprint(len(args[0].values))
