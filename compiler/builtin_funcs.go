@@ -7,7 +7,8 @@ import (
 )
 
 var InitBuiltInFuncs = func(s *state) {
-	pipeCommand := func(e *shExpression, arg []string) {
+	pipeCommand := func(e *shExpression, args []*shExpression) {
+		arg := s.callValues(args, nil)
 		commands := make([]string, 0, len(arg))
 		for _, command := range arg {
 			if command == "" {
@@ -25,17 +26,19 @@ var InitBuiltInFuncs = func(s *state) {
 		"nil":   {expr: "0", typ: "VALUE", retTypes: []Type{""}},
 		"true":  {expr: "1", typ: "VALUE", retTypes: []Type{"bool"}},
 		"false": {expr: "0", typ: "VALUE", retTypes: []Type{"bool"}},
-		"pipe.Bind": {retTypes: []Type{"pipe.Stage"}, primaryIdx: 0, applyValues: func(e *shExpression, arg []string) {
+		"pipe.Bind": {retTypes: []Type{"pipe.Stage"}, primaryIdx: 0, applyExpressions: func(e *shExpression, args []*shExpression) {
+			arg := s.callValues(args, nil)
 			if len(arg) == 0 {
 				e.expr = ""
 				return
 			}
 			e.expr = strings.Join(append([]string{arg[0], "0", "1"}, arg[1:]...), " ")
 		}},
-		"pipe.ExecPipe":       {retTypes: []Type{"StatusCode"}, primaryIdx: -1, applyValues: pipeCommand},
-		"pipe.ExecPipeOutput": {retTypes: []Type{"string", "StatusCode"}, stdout: true, applyValues: pipeCommand},
+		"pipe.ExecPipe":       {retTypes: []Type{"StatusCode"}, primaryIdx: -1, applyExpressions: pipeCommand},
+		"pipe.ExecPipeOutput": {retTypes: []Type{"string", "StatusCode"}, stdout: true, applyExpressions: pipeCommand},
 		"shell.Exec":          {retTypes: []Type{"string", "StatusCode"}, stdout: true},
-		"shell.SetFloatPrecision": {applyValues: func(e *shExpression, arg []string) {
+		"shell.SetFloatPrecision": {applyExpressions: func(e *shExpression, args []*shExpression) {
+			arg := s.callValues(args, nil)
 			if p, err := strconv.Atoi(arg[0]); err == nil && p >= 0 {
 				asValueFunc["BC_EXPR"] = func(e *shExpression) string {
 					return `$(echo "scale=` + strconv.Itoa(p) + `;` + e.expr + `" | BC_LINE_LENGTH=` + strconv.Itoa(p+10) + ` bc -l)`
@@ -45,13 +48,26 @@ var InitBuiltInFuncs = func(s *state) {
 			}
 		}, retTypes: []Type{"struct{:}"}, primaryIdx: -1},
 		// fmt
-		"fmt.Sprintln": {retTypes: []Type{"string"}, applyValues: func(e *shExpression, arg []string) {
+		"fmt.Sprintln": {retTypes: []Type{"string"}, applyExpressions: func(e *shExpression, args []*shExpression) {
+			arg := s.callValues(args, nil)
 			e.expr = "$(echo " + strings.Join(arg, " ") + ")$'\\n'"
 		}},
-		"fmt.Fprint":     {applyValues: func(e *shExpression, arg []string) { e.expr = "echo -n " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
-		"fmt.Fprintln":   {applyValues: func(e *shExpression, arg []string) { e.expr = "echo " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
-		"fmt.Fprintf":    {applyValues: func(e *shExpression, arg []string) { e.expr = "printf " + strings.Join(arg[1:], " ") + " >&" + arg[0] }},
-		"reflect.TypeOf": {retTypes: []Type{"string"}, applyValues: func(e *shExpression, arg []string) { e.expr = `"` + string(s.vars[varName(arg[0])].Type) + `"` }},
+		"fmt.Fprint": {applyExpressions: func(e *shExpression, args []*shExpression) {
+			arg := s.callValues(args, nil)
+			e.expr = "echo -n " + strings.Join(arg[1:], " ") + " >&" + arg[0]
+		}},
+		"fmt.Fprintln": {applyExpressions: func(e *shExpression, args []*shExpression) {
+			arg := s.callValues(args, nil)
+			e.expr = "echo " + strings.Join(arg[1:], " ") + " >&" + arg[0]
+		}},
+		"fmt.Fprintf": {applyExpressions: func(e *shExpression, args []*shExpression) {
+			arg := s.callValues(args, nil)
+			e.expr = "printf " + strings.Join(arg[1:], " ") + " >&" + arg[0]
+		}},
+		"reflect.TypeOf": {retTypes: []Type{"string"}, applyExpressions: func(e *shExpression, args []*shExpression) {
+			arg := s.callValues(args, nil)
+			e.expr = `"` + string(s.vars[varName(arg[0])].Type) + `"`
+		}},
 		// cast
 		"int": {expr: "printf '%.0f'", retTypes: []Type{"int"}, stdout: true},
 		// slice

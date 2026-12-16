@@ -81,7 +81,6 @@ type shExpression struct {
 	lhs              []string
 	declare          bool
 	values           []string // for array, slice, struct
-	applyValues      func(f *shExpression, args []string)
 	applyExpressions func(f *shExpression, args []*shExpression)
 	funcUsed         bool
 }
@@ -426,32 +425,29 @@ func (s *state) readFuncCall(name string, invoke bool) *shExpression {
 		args[0].retTypes = []Type{Type(strings.TrimPrefix(name, "shell."))}
 		return args[0]
 	}
-	e := &shExpression{expr: expr, typ: f.typ, retTypes: f.retTypes, primaryIdx: f.primaryIdx, stdout: f.stdout}
 
+	e := &shExpression{expr: expr, typ: f.typ, retTypes: f.retTypes, primaryIdx: f.primaryIdx, stdout: f.stdout}
 	if f.applyExpressions != nil {
 		f.applyExpressions(e, args)
-		return e
+	} else {
+		e.expr = strings.TrimSpace(e.expr + " " + strings.Join(s.callValues(args, f.argTypes), " "))
 	}
+	return e
+}
 
-	var values []string
-	for _, e := range args {
-		for i, t := range e.retTypes {
-			if len(f.argTypes) > len(values) && s.IsType(f.argTypes[len(values)], TYPE_PTR) && !s.IsType(t, TYPE_PTR) && e.expr != "" {
-				values = append(values, "\""+varName(e.expr)+"\"")
-			} else if i == e.primaryIdx || i == 0 {
-				values = append(values, e.Values()...)
+func (s *state) callValues(args []*shExpression, argTypes []Type) (values []string) {
+	for _, arg := range args {
+		for i, t := range arg.retTypes {
+			if len(argTypes) > len(values) && s.IsType(argTypes[len(values)], TYPE_PTR) && !s.IsType(t, TYPE_PTR) && arg.expr != "" {
+				values = append(values, "\""+varName(arg.expr)+"\"")
+			} else if i == arg.primaryIdx || i == 0 {
+				values = append(values, arg.Values()...)
 			} else {
-				values = append(values, `"`+varValue(e.RetVarName(i))+`"`) // FIXME
+				values = append(values, `"`+varValue(arg.RetVarName(i))+`"`) // FIXME
 			}
 		}
 	}
-
-	if f.applyValues != nil {
-		f.applyValues(e, values)
-	} else {
-		e.expr = strings.TrimSpace(e.expr + " " + strings.Join(values, " "))
-	}
-	return e
+	return values
 }
 
 func (s *state) readValues() (values []string) {
