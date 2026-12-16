@@ -484,6 +484,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 			} else {
 				t = lastExpr.AsValue()
 			}
+			tok = ')'
 		} else if tok == scanner.Int {
 			t = strings.Replace(strings.Replace(t, "0o", "8#", 1), "0b", "2#", 1)
 		} else if tok == scanner.Float {
@@ -591,7 +592,7 @@ func (s *state) readExpression(typeHint Type, endToks string, allowAssign bool) 
 		} else if tok == ':' && s.sc.Peek() == '=' {
 			declare = true
 			t = ""
-		} else if allowAssign && strings.Contains("+-*/%<>", t) && s.sc.Peek() == '=' && len(lhsCandidate) > 0 {
+		} else if allowAssign && strings.Contains("+-*/%<>&|^", t) && s.sc.Peek() == '=' && len(lhsCandidate) > 0 {
 			s.ScanToken('=')
 			lhs = lhsCandidate
 			if expressionType == "string" && t == "+" {

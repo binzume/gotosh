@@ -23,6 +23,7 @@ var regressionExamples = []string{
 	"math_sample",
 	"lambda_sample",
 	"misc",
+	"syntax",
 	// bash only
 	"slice_sample",
 	"pointer_sample",

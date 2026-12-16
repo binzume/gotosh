@@ -37,6 +37,18 @@ func main() {
 	fmt.Printf("x * x * 2.5 * 3 = %.2f\n", square*2.5*3)
 	fmt.Printf("int(x * x) = %d\n", int(square))
 
+	fmt.Println("\n=== Floating-point assignment operators ===")
+	f := 1.4
+	fmt.Printf("f = %.10f\n", f)
+	f += 10
+	fmt.Printf("f += 10 -> %.10f\n", f)
+	f *= 10
+	fmt.Printf("f *= 10 -> %.10f\n", f)
+	f -= 10
+	fmt.Printf("f -= 10 -> %.10f\n", f)
+	f /= 10
+	fmt.Printf("f /= 10 -> %.10f\n", f)
+
 	fmt.Println("\n=== Constants ===")
 	fmt.Printf("Pi = %.10f\n", math.Pi)
 	fmt.Printf("E  = %.10f\n", math.E)
